@@ -1,0 +1,152 @@
+# 06 — API contract (v1)
+
+Base URL: `/api/v1` for business endpoints. `/health`, `/ready` and `/metrics` are unversioned operational endpoints at the root. Authentication: `Authorization: Bearer <access_token>`. JSON everywhere. IDs are UUID strings. Timestamps are RFC 3339 UTC. The OpenAPI document served at `/openapi.json` (non-production) is generated from the code and must match this contract.
+
+## Changes from the initial proposal
+| Initial | Final | Reason |
+|---|---|---|
+| unversioned paths | `/api/v1/...` | Allows evolution without breaking clients. |
+| `POST /songs/{id}/playback` | `POST /playback/events` (batch) | High-volume writes decoupled from song resource and playback latency; idempotent batches. |
+| (missing) | `PATCH /users/me` | FR-08 profile/preferences. |
+| (missing) | `GET /users/me/liked-songs`, `GET /users/me/following` | Likes/follows must be listable. |
+| `GET /artists/me/songs` vs `GET /artists/{id}/songs` | kept; `/artists/me/*` routes are declared before `/artists/{artist_id}`; `artist_id` is a UUID so `me` can never match | Avoids route ambiguity. Own list includes non-READY songs. |
+| `PUT /playlists/{id}` | kept for name/description/visibility (full replace); `PATCH /playlists/{id}/songs/{song_id}` moves a song | Reordering needs an endpoint. |
+| `GET /trending` | kept with `?type=songs` (default) and `?window=7d` | Explicit and extensible. |
+| `POST /songs/upload-init` | kept; accepts optional `song_id` to add a new version | Covers re-uploads. |
+
+## Conventions
+**Pagination:** cursor-based for lists: `?limit=20&cursor=<opaque>`; response `{ "items": [...], "next_cursor": "..." | null }`. Max `limit` 100.
+**Errors** (all non-2xx, except FastAPI validation which is mapped to the same envelope in T38):
+```json
+{ "error": { "code": "song_not_found", "message": "Song not found.", "request_id": "b1c…", "details": null } }
+```
+Codes are stable snake_case strings. Statuses: 400 invalid, 401 unauthenticated, 403 forbidden, 404 not found, 409 conflict, 422 validation, 429 rate limited, 503 dependency unavailable.
+**Idempotency:** like/follow `POST`/`DELETE` are idempotent (repeat returns 204). Playback events are deduplicated by `client_event_id`.
+**Rate limits** (T41): auth endpoints strict per IP; others per user. 429 includes `Retry-After`.
+
+## Authentication
+### POST /auth/register
+Request:
+```json
+{ "email": "ada@example.com", "password": "correct horse battery", "display_name": "Ada" }
+```
+201:
+```json
+{ "user": { "id": "…", "email": "ada@example.com", "display_name": "Ada", "role": "listener" },
+  "access_token": "…", "refresh_token": "…", "token_type": "bearer", "expires_in": 900 }
+```
+409 `email_taken`. Password 10–128 characters and not on the common-password deny-list (422 otherwise); email max 320 characters; display name 1–100 characters; unknown fields (e.g. `role`) are rejected with 422. New accounts are always `listener`.
+
+Registration and login return the user plus a 15-minute JWT access token, a 30-day opaque rotating refresh token, `token_type: "bearer"` and `expires_in: 900`. Only the SHA-256 hash of each refresh token is stored. Reuse of a rotated token revokes every token in that family. Validation errors (422) currently use FastAPI's default `{"detail": […]}` body; T38 maps them to the standard envelope.
+### POST /auth/login
+Request `{ "email": "…", "password": "…" }` → 200 same body as register. Email is trimmed and matched case-insensitively. 401 `invalid_credentials` (same message for unknown email and wrong password).
+### POST /auth/refresh
+Request `{ "refresh_token": "…" }` → 200 new access **and** refresh token (rotation). 401 `invalid_refresh_token`; reuse of a rotated token revokes the family.
+### POST /auth/logout
+Request `{ "refresh_token": "…" }` → 204. Revokes that token family. Repeating logout is safe and returns 204.
+### GET /users/me (Bearer access token) → 200
+```json
+{ "id": "…", "email": "ada@example.com", "display_name": "Ada", "role": "listener",
+  "preferences": { "audio_quality": "auto", "explicit": true }, "artist_id": null }
+```
+### PATCH /users/me (planned T30)
+`{ "display_name": "Ada L.", "preferences": { "audio_quality": "128" } }` → 200 updated profile. `audio_quality` ∈ `auto|64|128|320`; `320` requires premium (entitlement stub until payments exist).
+
+## Search and discovery
+### GET /search?q=&type=song,artist,album&limit=10
+200:
+```json
+{ "query": "aurora",
+  "songs": [ { "id": "…", "title": "Aurora", "duration_ms": 201000, "artists": [{"id":"…","name":"Nova"}], "album": {"id":"…","title":"Skyline","cover_url":"…"} } ],
+  "artists": [ { "id": "…", "name": "Aurora Lane", "avatar_url": "…" } ],
+  "albums": [ { "id": "…", "title": "Aurora", "artist": {"id":"…","name":"Nova"}, "cover_url": "…" } ] }
+```
+`q` 1–100 chars; only READY songs are returned.
+### GET /trending?type=songs&window=7d&limit=20 → `{ "items": [Song…], "window": "7d", "generated_at": "…" }`
+### GET /artists/{artist_id}/songs?limit=&cursor= → paginated READY songs.
+
+## Content
+### GET /songs/{song_id} → 200
+```json
+{ "id": "…", "title": "Aurora", "duration_ms": 201000, "explicit": false, "genre": "electronic",
+  "status": "READY", "artists": [{"id":"…","name":"Nova","role":"primary"}],
+  "album": {"id":"…","title":"Skyline","track_number":3}, "liked": true, "play_count": 12840 }
+```
+`status` and non-READY songs are visible only to the owning artist and admins; others get 404.
+### GET /songs/{song_id}/stream?quality=auto
+Authorised playback. Response headers: `Cache-Control: private, no-store`.
+```json
+{ "song_id": "…", "version": 2, "protocol": "hls",
+  "manifest_url": "https://cdn.example.com/s/<token>/media/<song_id>/v2/aac/master.m3u8",
+  "expires_at": "2026-12-09T12:05:00Z",
+  "qualities": [ {"bitrate_kbps":64}, {"bitrate_kbps":128}, {"bitrate_kbps":320} ],
+  "max_quality_kbps": 320 }
+```
+`quality` caps the master playlist offered (`auto` = all allowed by entitlement). 404 song not found/not ready; 403 `quality_not_allowed`; 409 `song_not_ready`.
+### GET /artists/{artist_id} → 200
+Public artist profile (hides private owner and internal storage-key fields):
+```json
+{ "id": "…", "name": "Nova", "slug": "nova", "bio": "Electronic producer",
+  "avatar_url": null, "followers": 0, "is_followed": false, "is_verified": false }
+```
+`avatar_url` is `null` until image serving/storage is added (T11+); `followers` and `is_followed` default to `0` / `false` until followed artists (T29). 404 `artist_not_found`.
+### GET /albums/{album_id} → album with ordered `songs` array (READY only).
+
+## Artist profile and uploads
+### POST /artists/me (Bearer access token) → 201
+Creates the caller's artist profile (one per user) and promotes a `listener` account to `artist` (preserving `admin`).
+Request: `{ "name": "Nova", "bio": "Electronic producer", "avatar_key": null }` (`bio` and `avatar_key` optional; `extra` fields rejected with 422).
+201:
+```json
+{ "id": "…", "owner_user_id": "…", "name": "Nova", "slug": "nova",
+  "bio": "Electronic producer", "avatar_key": null, "is_verified": false,
+  "created_at": "…", "updated_at": "…" }
+```
+409 `artist_profile_exists` if the user already has a profile. Slugs are generated deterministically from `name` (`<base>`, `<base>-2`, …).
+### GET /artists/me (role `artist` or `admin`) → 200
+Returns the caller's `ArtistOwnerRead` profile (same shape as `POST /artists/me`). 403 `forbidden` for listeners; 404 `artist_not_found` if an admin has no profile.
+### PATCH /artists/me (role `artist` or `admin`) → 200
+Partially updates `name`, `bio`, or `avatar_key` (explicit `null` clears `bio`/`avatar_key`; `name: null` is 422; `slug` remains stable). Returns updated `ArtistOwnerRead`.
+
+## Artist uploads (role `artist`)
+### POST /songs/upload-init
+```json
+{ "title": "Aurora", "album_id": null, "genre": "electronic", "explicit": false,
+  "file_name": "aurora.flac", "content_type": "audio/flac", "size_bytes": 28311552, "song_id": null }
+```
+201:
+```json
+{ "song_id": "…", "version": 1, "asset_id": "…",
+  "upload": { "method": "PUT", "url": "https://…/sonara-originals/originals/<song_id>/v1/source.flac?X-Amz-…",
+              "headers": { "Content-Type": "audio/flac" }, "expires_at": "…" },
+  "status": "UPLOADING" }
+```
+400 `file_too_large`/`unsupported_type`. Files above the single-PUT limit use multipart (T12 documents the threshold).
+### POST /songs/{song_id}/upload-complete
+Request `{ "asset_id": "…", "sha256": "…" }` (checksum optional) → 202 `{ "song_id": "…", "status": "PROCESSING" }`. Verifies the object exists and size matches, then enqueues processing. Idempotent. 409 `upload_missing`.
+### GET /artists/me/songs?status=&limit=&cursor= → paginated songs of all statuses with `status`, `status_reason`.
+Also: `POST/PATCH/DELETE /albums`, `PATCH/DELETE /songs/{song_id}` (artist-owned metadata); specified in detail in tasks T07–T08.
+
+## Playlists
+`POST /playlists` `{name, description?, visibility?}` → 201 playlist. `GET /playlists` → own playlists (paginated). `GET /playlists/{id}` → playlist + ordered songs. `PUT /playlists/{id}` replaces `name, description, visibility`. `DELETE /playlists/{id}` → 204. `POST /playlists/{id}/songs` `{ "song_id": "…", "position": null }` → 201 (409 `already_in_playlist`). `DELETE /playlists/{id}/songs/{song_id}` → 204. `PATCH /playlists/{id}/songs/{song_id}` `{ "position": 2 }` → 200.
+Non-owners: 404 for private playlists (do not reveal existence), 403 for mutations on visible ones.
+
+## User actions
+`POST /songs/{id}/like` → 204; `DELETE /songs/{id}/like` → 204; `POST /artists/{id}/follow` → 204; `DELETE /artists/{id}/follow` → 204; `GET /users/me/liked-songs`, `GET /users/me/following` → paginated.
+
+## Playback events
+### POST /playback/events
+```json
+{ "events": [ { "client_event_id": "0b6c…", "song_id": "…", "version": 2, "event_type": "complete",
+                "position_ms": 201000, "played_ms": 198400, "bitrate_kbps": 128,
+                "session_id": "…", "occurred_at": "2026-12-09T12:00:03Z" } ] }
+```
+202 `{ "accepted": 1, "duplicates": 0 }`. Max 50 events per request. Authenticated. Never blocks playback; clients buffer and retry. Invalid events are rejected per item in `rejected: [{index, reason}]`.
+
+## Observability (root, unversioned)
+`GET /health` → 200 `{"status":"ok","version":"0.1.0"}` (liveness; no dependency checks).
+`GET /ready` → 200 `{"status":"ok","checks":{"database":"ok","redis":"ok"}}` or 503 `{"status":"degraded","checks":{…:"fail"}}`. Object storage is added in T42.
+`GET /metrics` → Prometheus text format (T39), not publicly exposed in production.
+
+## Status
+Only `/health` and `/ready` are implemented (T01). All other endpoints are specified here and implemented by the tasks in `13-build-plan.md`.

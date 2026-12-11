@@ -1,0 +1,68 @@
+"""Application settings, loaded from environment variables (see /.env.example)."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_PLACEHOLDER_JWT_SECRET = "change-me-local-only-placeholder"  # noqa: S105
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=("../.env", ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "Sonara API"
+    app_version: str = "0.1.0"
+    app_env: Literal["local", "test", "staging", "production"] = "local"
+    jwt_secret_key: str = _PLACEHOLDER_JWT_SECRET
+    log_level: str = "INFO"
+    log_format: Literal["console", "json"] = "console"
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+
+    database_url: str = "postgresql+psycopg://sonara:change-me-local-only@localhost:5432/sonara"
+    redis_url: str = "redis://localhost:6379/0"
+    celery_broker_url: str = "redis://localhost:6379/1"
+    celery_result_backend: str = "redis://localhost:6379/2"
+
+    s3_endpoint_url: str = "http://localhost:9000"
+    s3_public_endpoint_url: str = "http://localhost:9000"
+    s3_region: str = "us-east-1"
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    s3_bucket_originals: str = "sonara-originals"
+    s3_bucket_media: str = "sonara-media"
+    s3_presign_upload_ttl_seconds: int = 900
+    s3_force_path_style: bool = True
+
+    healthcheck_timeout_seconds: float = 2.0
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
+
+    def validate_security_settings(self) -> None:
+        if self.app_env not in {"local", "test"} and self.jwt_secret_key == _PLACEHOLDER_JWT_SECRET:
+            raise ValueError("JWT_SECRET_KEY must be set outside local and test environments.")
+        if self.app_env not in {"local", "test"} and len(self.jwt_secret_key.encode()) < 32:
+            raise ValueError(
+                "JWT_SECRET_KEY must contain at least 32 bytes outside local and test."
+            )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

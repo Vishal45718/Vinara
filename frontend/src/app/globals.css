@@ -1,0 +1,52 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Semantic design tokens (space-separated RGB so Tailwind opacity modifiers work).
+   Change the look of the whole app here; components never hardcode colors. */
+:root {
+  --color-canvas: 18 15 28;           /* page background */
+  --color-surface: 27 23 39;          /* sidebar, panels */
+  --color-surface-raised: 37 31 52;   /* cards, inputs */
+  --color-surface-hover: 49 41 68;
+  --color-border: 56 47 77;
+  --color-border-strong: 86 73 115;
+  --color-text: 243 238 251;
+  --color-text-muted: 178 169 199;
+  --color-text-faint: 125 116 148;
+  --color-accent: 255 107 157;        /* the one accent: play, active state, focus */
+  --color-accent-strong: 255 138 178;
+  --color-on-accent: 30 8 18;
+  --color-danger: 255 120 120;
+  --color-success: 110 220 170;
+
+  --font-sans: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Avenir Next", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --radius-tile: 14px;
+  --radius-control: 10px;
+  --sidebar-width: 17rem;
+  --player-height: 5.5rem;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: rgb(var(--color-canvas));
+  color: rgb(var(--color-text));
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--color-accent));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

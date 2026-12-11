@@ -1,0 +1,141 @@
+# 14 — Progress tracker
+
+Update this file at the end of every task. Never record a command as passed unless it was run and passed.
+
+## Current state
+- **Last completed task:** T06 — Artist profile management.
+- **Next task (exact):** **T07 — Album management.**
+- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migration `0001` creates the core tables, authentication supports JWT access tokens, rotating refresh-token families, logout, current-user reads and role dependencies, and artist profiles (`POST/GET/PATCH /artists/me`, `GET /artists/{artist_id}`) are live with deterministic slug generation and owner/public field separation. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
+
+## Completed tasks
+| Task | Date | Summary |
+|---|---|---|
+| T06 | 2026-12-11 | `POST/GET/PATCH /artists/me` and public `GET /artists/{artist_id}`, `ArtistService`/`ArtistRepository`/schemas, deterministic collision-safe slug generation, `UserService.promote_to_artist`, updated API contract, and 45 new unit/DB tests; 164 backend tests pass. |
+| T05 | 2026-12-11 | 15-minute HS256 JWTs, rotating 30-day hashed refresh-token families with reuse revocation, logout, `/users/me`, RBAC dependencies, startup signing-secret validation, contract/dependency docs; 119 backend tests pass. |
+| T04 | 2026-12-11 | argon2id hashing, register/login endpoints, users repository/service, domain errors and envelope handler, common-password deny-list; 48 new tests verified with mutation checks; ADR-020. |
+| T03 | 2026-12-11 | Models and migration `0001` for users, refresh_tokens, artists, albums, songs, song_artists with constraints, partial/expression indexes and FK rules; 36 new constraint tests; ADR-019. |
+| T02 | 2026-12-11 | PostgreSQL test harness (isolated `_test` database, Alembic-migrated, transactional sessions), skip/`REQUIRE_DB` policy, migration round-trip and drift tests, `make test-db` and `make db-reset`. |
+| T01 | 2026-12-09 | Monorepo scaffold, 15 context documents, AGENTS/CLAUDE/GEMINI, FastAPI skeleton with health/ready, Celery config, Alembic config, Next.js shell with tokens and placeholder pages, Docker Compose infra, Makefile, capacity model script. |
+
+## T06 — files created or modified
+- Created: `backend/app/modules/artists/{schemas,repository,service,router}.py`, `backend/tests/artists/{__init__,test_schemas_and_slugs,test_artists_api}.py`.
+- Modified: `backend/app/modules/users/service.py` (`promote_to_artist`), `backend/app/api/router.py` (mounts artists router), `context/{06-api-contract,13-build-plan,14-progress-tracker}.md`.
+
+## T06 — commands executed and results
+| Command | Result |
+|---|---|
+| `cd backend && .venv311/bin/ruff format --check .` | Passed; 80 files formatted. |
+| `cd backend && .venv311/bin/ruff check .` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 56 source files (`strict`). |
+| `cd backend && .venv311/bin/pytest tests/artists/test_schemas_and_slugs.py` | Passed; 24 unit tests, 1 third-party starlette warning. |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest` | Passed; 164 tests, 1 third-party starlette warning (PostgreSQL 16.6-alpine container `sonara-postgres-1` on port 5433). |
+
+Runtime/environment notes: checks ran with `backend/.venv311` (Python 3.11.18) rather than `backend/.venv` (Python 3.14.10) because pinned dependencies are installed in `.venv311` (as noted in T05). PostgreSQL 16.6 ran in Docker container `sonara-postgres-1` mapped to `localhost:5433` (port 5432 is occupied on the host). `POST /artists/me` promotes `listener` → `artist` (preserving `admin`) without re-issuing JWTs, because `get_current_user` loads the current role from the database on each request; `GET /users/me` continues to return `artist_id: null` until a cross-module read or projection is added without introducing a `users → artists` cycle.
+
+## T04 — files created or modified
+- Created: `backend/app/core/errors.py`, `backend/app/api/error_handlers.py`, `backend/app/modules/auth/{security,schemas,service,router,common_passwords}.py`, `backend/app/modules/users/{repository,service}.py`, `backend/tests/auth/{test_security,test_schemas,test_auth_api}.py`, `backend/tests/users/test_user_service.py`.
+- Modified: `backend/app/main.py` (exception handlers), `backend/app/api/router.py` (mounts auth), `backend/tests/conftest.py` (`db_client` fixture), `backend/requirements.txt` (+`argon2-cffi==23.1.0`), `context/06`, `09`, `12`, `13`, `14`, `15` (ADR-020).
+- T05 completed the interim token response shape; validation errors still use FastAPI's default 422 body until T38.
+
+## T05 — files created or modified
+- Created: `backend/app/modules/auth/{tokens,deps}.py`, `backend/app/modules/users/router.py`, `backend/tests/auth/{test_tokens,test_token_encoding}.py`.
+- Modified: `backend/app/modules/auth/{schemas,service,router}.py`, `backend/app/modules/users/{repository,service}.py`, `backend/app/api/router.py`, `backend/app/core/config.py`, `backend/app/main.py`, `backend/requirements.txt`, `backend/pyproject.toml`, `backend/tests/auth/test_auth_api.py`, `backend/tests/test_config_and_worker.py`, `context/{06-api-contract,12-library-and-dependency-notes,13-build-plan,14-progress-tracker}.md`.
+
+## T05 — commands executed and results
+| Command | Result |
+|---|---|
+| `backend/.venv311/bin/ruff format backend` | Passed; 2 files formatted, 70 unchanged. |
+| `backend/.venv311/bin/ruff check backend` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 52 source files. |
+| `TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest` | Passed; 119 tests, 1 third-party deprecation warning. PostgreSQL 16.6 ran in Compose on port 5433 because 5432 was occupied. |
+| `make backend-install` using system Python 3.14 | Could not resolve pinned `psycopg-binary==3.2.3` for Python 3.14. Dependencies were installed successfully in `backend/.venv311` using system Python 3.11. |
+
+Known limitation: checks ran on Python 3.11 because Python 3.12 is not installed in this environment; the project declares Python `>=3.12`. The full backend check commands passed individually in `.venv311`.
+
+## T04 — commands executed and results
+Same environment as T02/T03 (apt-installed PostgreSQL 16.16).
+| Command | Result |
+|---|---|
+| `make check` | **Passed**: ruff, format, mypy strict (49 files), pytest **109 passed**; frontend lint and typecheck clean. |
+| `make test-db` (`REQUIRE_DB=1`) | **Passed**: 69 DB tests. |
+| Mutation check: 6 deliberate bugs injected one at a time (register as admin, case-sensitive lookup, skip dummy hash, allow extra fields, ignore `is_active`, unmapped `IntegrityError`) | First run: 5 killed, **1 survived** (case-sensitive lookup, because the schema already lowercases). Added `tests/users/test_user_service.py`, then also checked "create_user keeps case". **All now killed**; code restored and suite green. |
+| Real HTTP smoke against the dev database via uvicorn + curl | register 201; duplicate (case variant) 409 `email_taken`; login 200; wrong password 401 `invalid_credentials`; common password 422. Stored hash starts `$argon2id$v=19$m=65536,t=3,p=4`; `last_login_at` set. Smoke row deleted afterwards. |
+Not verified: behaviour under concurrent registrations on a real multi-connection race (the unique-violation path is covered by a simulated race only); hashing cost under load (T45).
+
+## T03 — files created or modified
+- Created: `backend/app/db/{enums,types,mixins,registry}.py`, `backend/app/modules/{users,auth,artists,catalogue}/models.py`, `backend/alembic/versions/0001_core_schema.py`, `backend/tests/db/test_core_schema.py`, `backend/tests/support/factories.py`.
+- Modified: `backend/alembic/env.py` (imports the registry), `backend/tests/db/test_migrations.py` (asserts a downgrade leaves no tables and the upgrade creates them), `context/05`, `context/13`, `context/14`, `context/15` (ADR-019), `README.md`.
+- Migration was generated with `alembic revision --autogenerate`, then reviewed by hand (constraint names, partial/expression indexes, `NULLS NOT DISTINCT`, FK actions, downgrade order).
+- Deferred from `05` to later migrations because they need tables that do not exist yet: `songs.active_asset_id` (T12), `songs.search_vector` and trigram indexes (T23).
+
+## T03 — commands executed and results
+Same environment as T02 (apt-installed PostgreSQL 16.16, not the compose container).
+| Command | Result |
+|---|---|
+| `make backend-check` | **Passed**: ruff, format, mypy strict (40 files), pytest **56 passed**. |
+| `make test-db` (`REQUIRE_DB=1`) | **Passed**: 42 DB tests. |
+| Isolation check: constraint-dropping test run immediately before the check it bypasses | Both passed, so transactional DDL rolled back cleanly. |
+| `make migrate` on the dev database | `Running upgrade -> 0001`. |
+| `alembic check` on the dev database | "No new upgrade operations detected." |
+| `make db-reset` (downgrade base, upgrade head) | Both directions ran; `alembic current` = `0001 (head)`. |
+| `psql \d song_artists` | Primary key, FKs (CASCADE/RESTRICT), CHECKs and the partial unique index present as designed. |
+Not verified: behaviour at scale (no data volume or `EXPLAIN` tests yet; index usefulness is assessed in T23/T45), and migrations against the compose PostgreSQL image.
+
+## T02 — files created or modified
+- Created: `backend/tests/support/{__init__,database}.py`, `backend/tests/db/{__init__,test_migrations,test_session_fixture}.py`, `backend/tests/test_database_support.py`.
+- Modified: `backend/tests/conftest.py` (db fixtures, auto-marker), `backend/alembic/env.py` (respects a programmatically set URL), `backend/pyproject.toml` (`db` marker, `--strict-markers`), `Makefile` (`test-db`, `db-reset`), `docs/local-development.md`, `context/13`, `context/14`, `context/15` (ADR-018).
+
+## T02 — commands executed and results
+Environment note: Docker is unavailable, so PostgreSQL 16.16 was installed with apt in the sandbox and started with the same role, password and database name as `.env.example`. This is the same major version as the compose image but **not** the compose service itself.
+| Command | Result |
+|---|---|
+| `make backend-check` (PG up) | **Passed**: ruff, ruff format, mypy strict (32 files), pytest 20 passed. |
+| `make test-db` (`REQUIRE_DB=1 pytest -m db`) | **Passed**: 6 DB tests. |
+| `make db-reset` on the dev database | Exit 0 (no revisions yet, so effectively a no-op). |
+| `alembic check` CLI on the dev database | "No new upgrade operations detected." |
+| Leftover `*_test` databases after the run | None (dropped by the fixture). |
+| PostgreSQL stopped, `pytest` | 14 passed, **6 skipped** with the message "PostgreSQL not reachable at localhost:5432 … start it with `make up`". |
+| PostgreSQL stopped, `REQUIRE_DB=1 pytest -m db` | **Failed with exit code 1**, as intended. |
+
+## T01 — files created
+- Root: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `README.md`, `.env.example`, `.gitignore`, `docker-compose.yml`, `Makefile`.
+- `context/01…15-*.md`, `docs/*.md`, `.claude/commands/*.md`, `scripts/capacity_model.py`, `infra/minio-init.sh`.
+- `backend/`: `pyproject.toml`, `requirements*.txt`, `Dockerfile`, `alembic.ini`, `alembic/{env.py,script.py.mako,versions/}`, `app/{main.py,core/,db/,api/,platform/,worker/,modules/*}`, `tests/*`.
+- `frontend/`: `package.json` (+lockfile), configs (TypeScript, Next, Tailwind, PostCSS, ESLint, Playwright), `src/app/**` (route groups `(app)` and `(auth)`), `src/components/{layout,ui}`, `src/lib`, `e2e/shell.spec.ts`.
+
+## Commands executed in T01 and results
+| Command | Result |
+|---|---|
+| `python scripts/capacity_model.py` | Ran; figures copied into `03`. |
+| `backend: pip install -r requirements-dev.txt` | Installed; all pinned versions resolved together. |
+| `backend: ruff check .` / `ruff format` | **Passed.** |
+| `backend: mypy app` (strict) | **Passed** (32 files). |
+| `backend: pytest` | **Passed**: 6 tests. |
+| `uvicorn app.main:app` + `curl /health`, `/ready`, `/openapi.json` | `/health` 200; `/ready` 503 with `database: fail, redis: fail` because no services were running (expected); OpenAPI 200. |
+| `alembic heads`, `alembic upgrade head --sql` | Config loads and selects the PostgreSQL dialect. With zero revisions, offline output is `DROP TABLE alembic_version` (Alembic's behaviour for an empty history); nothing was applied to a database. |
+| Celery app import + task discovery | `system.ping` registers when default modules are imported. No broker was available, so the worker itself was **not** started. |
+| `frontend: npm install` | Installed; lockfile created. |
+| `frontend: npm run typecheck` | **Passed.** |
+| `frontend: npm run lint` (`next lint --max-warnings=0`) | **Passed.** |
+| `frontend: npm run build` | **Passed**: 8 routes. |
+| `next start` + `curl` of `/`, `/search`, `/playlists`, `/playlists/abc`, `/artists/xyz`, `/login`, `/register` | All 200. Shell pages contain nav and "Nothing playing"; auth pages contain neither (separate layout). |
+| `docker-compose.yml` parsed with PyYAML; `sh -n infra/minio-init.sh` | Parses; healthchecks present for postgres/redis/minio. This is a **static check only**. |
+
+## NOT executed / unverified
+- `docker compose config`, `docker compose up`, container health checks, and pulling the pinned image tags: **Docker is not available in the T01 environment.** The MinIO and mc tags in `docker-compose.yml` are unverified.
+- Playwright end-to-end tests: the spec exists and type-checks, but the Chromium download was blocked (`npx playwright install chromium` failed), so `e2e/shell.spec.ts` has **never run**.
+- Running Celery worker against Redis. (PostgreSQL connectivity and Alembic against a live database were verified in T02, but on an apt-installed server, not the compose container.)
+- Backend Docker image build (`ffmpeg` install) was not built.
+
+## Known issues / decisions to revisit
+1. Verify Docker image tags and `make up` on a machine with Docker; fix tags if needed and record in `12-…`.
+2. Run `make e2e` after `npx playwright install chromium` on a machine with network access; mark results here.
+3. (Resolved in T03: migrations, drift check and downgrade now exercise real tables.)
+3b. The sandbox PostgreSQL does not survive between sessions; restart with `pg_ctlcluster 16 main start` (or use `make up` where Docker exists).
+4. `psycopg[binary]` is used for convenience; production images may prefer the source build.
+5. ESLint 8 / `next lint` is used (stable with Next 15.1); migrate to ESLint 9 flat config later.
+6. Frontend has an `npm audit` baseline that has not been reviewed (scheduled for T43).
+7. Open product questions listed at the end of `02-requirements.md` (concurrency target, lossless uploads, anonymous playback) can change `03` materially.
+
+## Next task
+**T07 — Album management.** Read `13-build-plan.md` → T07, `05`, `06`, `08`, and relevant artists module code. Depends on T06.

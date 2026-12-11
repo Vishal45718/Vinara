@@ -1,0 +1,32 @@
+"""Database enums. Stored as text with CHECK constraints (cheap to evolve; see context/05)."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+
+class UserRole(StrEnum):
+    LISTENER = "listener"
+    ARTIST = "artist"
+    ADMIN = "admin"
+
+
+class AlbumType(StrEnum):
+    ALBUM = "album"
+    SINGLE = "single"
+    EP = "ep"
+    COMPILATION = "compilation"
+
+
+class SongStatus(StrEnum):
+    UPLOADING = "UPLOADING"
+    PROCESSING = "PROCESSING"
+    READY = "READY"
+    FAILED = "FAILED"
+
+
+class SongArtistRole(StrEnum):
+    PRIMARY = "primary"
+    FEATURED = "featured"
+    PRODUCER = "producer"
+    COMPOSER = "composer"

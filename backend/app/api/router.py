@@ -1,0 +1,22 @@
+"""Router composition. Each module mounts its own router here when its task is implemented."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from app.api import health
+from app.modules.artists.router import router as artists_router
+from app.modules.auth.router import router as auth_router
+from app.modules.users.router import router as users_router
+
+# Unversioned operational endpoints.
+root_router = APIRouter()
+root_router.include_router(health.router)
+
+# Business API, mounted under /api/v1. Module routers are added by their build-plan tasks:
+#   auth (T04/T05), artists (T06/T07), catalogue (T08-T10), uploads (T12/T13),
+#   streaming (T18), search (T23), playlists (T26/T27), analytics (T21).
+api_v1_router = APIRouter(prefix="/api/v1")
+api_v1_router.include_router(auth_router)
+api_v1_router.include_router(users_router)
+api_v1_router.include_router(artists_router)
