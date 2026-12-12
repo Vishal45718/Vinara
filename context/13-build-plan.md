@@ -22,7 +22,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T11 | Object storage adapter and bucket bootstrap | 3 | [x] |
 | T12 | Presigned upload init | 3 | [x] |
 | T13 | Upload completion and processing state machine | 3 | [x] |
-| T14 | Celery worker foundation | 3 | [ ] |
+| T14 | Celery worker foundation | 3 | [x] |
 | T15 | Audio probing and validation task | 3 | [ ] |
 | T16 | FFmpeg AAC renditions as HLS (fMP4) | 3 | [ ] |
 | T17 | Manifests, rendition persistence, failure handling, cleanup | 3 | [ ] |
@@ -169,7 +169,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check && pytest -m db`.
 - **Acceptance:** missing object → 409 `upload_missing`; repeat call does not enqueue twice; illegal transitions rejected; ownership enforced.
 
-### T14 — Celery worker foundation  [ ]
+### T14 — Celery worker foundation  [x]
 - **Objective:** Production-shaped worker configuration.
 - **Files:** `B/worker/{celery_app,tasks,queues}.py`, `B/modules/uploads/queue.py`, `docker-compose.yml` (worker already present under the `app` profile), tests, `docs/workers.md`.
 - **Depends on:** T13.

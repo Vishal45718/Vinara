@@ -42,7 +42,7 @@ def check_redis() -> None:
     try:
         client.ping()
     finally:
-        client.close()  # type: ignore[no-untyped-call]
+        client.close()
 
 
 # Registry so later tasks can add checks (object storage in T42) without editing the endpoint.

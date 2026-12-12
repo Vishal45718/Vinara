@@ -94,11 +94,11 @@ def test_sonara_task_binds_and_clears_logging_context_and_runs_stub(
     monkeypatch.setattr(
         "app.worker.tasks.task_session", lambda: task_session(lambda: _FakeSession())
     )  # type: ignore[arg-type,return-value]
-    caplog.set_level(logging.INFO)
     asset_id = str(uuid4())
 
     assert get_task_log_context() is None
-    result = process_upload.apply(args=[asset_id]).get()
+    with caplog.at_level(logging.INFO, logger="app.worker.celery_app"):
+        result = process_upload.apply(args=[asset_id]).get()
     assert result == {"asset_id": asset_id, "status": "stub_ok"}
     assert get_task_log_context() is None
     assert "task.start name=uploads.process_upload" in caplog.text

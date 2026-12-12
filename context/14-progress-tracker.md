@@ -3,13 +3,14 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T13 — Upload completion and processing state machine.
-- **Next task (exact):** **T14 — Celery worker foundation.**
-- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migrations `0001`–`0002` create the core tables plus `song_assets` and `songs.active_asset_id`, authentication, artist profiles, albums, song metadata management, public/dashboard catalogue APIs, object storage adapters, and presigned upload init + completion (`POST /songs/upload-init`, `POST /songs/{song_id}/upload-complete`) with table-driven state transitions and `ProcessingQueue` injection are live. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
+- **Last completed task:** T14 — Celery worker foundation.
+- **Next task (exact):** **T15 — Audio probing and validation task.**
+- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migrations `0001`–`0002` create the core tables plus `song_assets` and `songs.active_asset_id`, authentication, artist profiles, albums, song metadata management, public/dashboard catalogue APIs, object storage adapters, presigned upload init + completion, and the Celery worker foundation (`default` + `transcode` queues, `SonaraTask` logging context, `task_session`, `CeleryProcessingQueue`, and `uploads.process_upload` stub wired end-to-end against Redis) are live. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
 
 ## Completed tasks
 | Task | Date | Summary |
 |---|---|---|
+| T14 | 2026-12-12 | Celery `default` + `transcode` queues & routing (`worker/queues.py`), `SonaraTask` logging context + `task_session` DB helper + time limits/acks_late (`worker/celery_app.py`), `uploads.process_upload` stub task with retry/backoff (`worker/tasks.py`), `CeleryProcessingQueue` (`uploads/queue.py`) + `QueueError` 503 wired via `deps.py`, `redis==6.1.0` compatibility bump for `kombu 5.7.0`, `docs/workers.md`, and 8 new unit/Redis-DB integration tests + live Celery worker smoke run; 320 passed, 2 skipped. |
 | T13 | 2026-12-12 | Table-driven song/asset state machine (`uploads/state.py`), `ProcessingQueue` Protocol + `InMemoryProcessingQueue` (`uploads/queue.py`), `POST /songs/{song_id}/upload-complete` (HEAD object & size checks, idempotent repeat without double-enqueue, checksum mismatch guard, ownership/RBAC, queue-failure recovery), updated `06` & `07`, and 10 new unit/DB tests; 312 passed, 2 skipped. |
 | T12 | 2026-12-12 | `SongAsset` model + migration `0002` (`song_assets` and `songs.active_asset_id`), `POST /songs/upload-init` (role `artist`, 200 MiB size & audio MIME validation, atomic draft/version creation + presigned PUT with signed `Content-Type`/`Content-Length`, re-upload `version = max + 1` preserving READY songs), multipart threshold documented, and 32 new unit/DB tests (+1 MinIO integration test skipped without MinIO); 302 passed, 2 skipped. |
 | T11 | 2026-12-12 | `S3ObjectStorage` (SigV4, path-style, `S3_PUBLIC_ENDPOINT_URL` presigning with signed `Content-Type`/`Content-Length`, error mapping), `InMemoryObjectStorage`, pure key builders with traversal validation, `ensure_private_buckets`, `get_object_storage` DI, `boto3==1.44.23`, hardened `infra/minio-init.sh`, `docs/storage.md`, 35 unit tests + `storage`-marked MinIO integration suite (skipped: Docker Hub `minio/minio` pull denied); 270 backend tests pass. |
@@ -23,6 +24,22 @@ Update this file at the end of every task. Never record a command as passed unle
 | T03 | 2026-12-11 | Models and migration `0001` for users, refresh_tokens, artists, albums, songs, song_artists with constraints, partial/expression indexes and FK rules; 36 new constraint tests; ADR-019. |
 | T02 | 2026-12-11 | PostgreSQL test harness (isolated `_test` database, Alembic-migrated, transactional sessions), skip/`REQUIRE_DB` policy, migration round-trip and drift tests, `make test-db` and `make db-reset`. |
 | T01 | 2026-12-09 | Monorepo scaffold, 15 context documents, AGENTS/CLAUDE/GEMINI, FastAPI skeleton with health/ready, Celery config, Alembic config, Next.js shell with tokens and placeholder pages, Docker Compose infra, Makefile, capacity model script. |
+
+## T14 — files created or modified
+- Created: `backend/app/worker/queues.py`, `docs/workers.md`, `backend/tests/worker/{__init__,test_celery_foundation}.py`.
+- Modified: `backend/app/core/errors.py` (`QueueError` 503), `backend/app/worker/{celery_app,tasks}.py`, `backend/app/modules/uploads/queue.py` (`CeleryProcessingQueue`), `backend/app/api/{deps,health}.py`, `backend/alembic/env.py` (`disable_existing_loggers=False`), `backend/requirements.txt` (`redis==6.1.0`), `backend/pyproject.toml` (`redis` marker, `kombu.*` mypy override), `Makefile` (`-Q default,transcode`), `context/{12-library-and-dependency-notes,13-build-plan,14-progress-tracker}.md`.
+
+## T14 — commands executed and results
+| Command | Result |
+|---|---|
+| PostgreSQL 16 (5433) + Redis (6379) + Celery 5.4.0 check in `.venv311` | Passed (`5433: (True, 'ok')`, `redis: True`, `5.4.0 (opalescent)`). |
+| `cd backend && .venv311/bin/ruff format --check .` | Passed; 117 files already formatted. |
+| `cd backend && .venv311/bin/ruff check .` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 73 source files (`strict`). |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest -rs` | `320 passed, 2 skipped` (`storage`-marked MinIO tests skipped), 1 third-party Starlette deprecation warning. |
+| Live Celery worker subprocess (`-Q default,transcode`) consuming `system.ping` and `uploads.process_upload` via Redis | Passed (`worker ping: pong`, `worker process_upload: {'asset_id': ..., 'status': 'stub_ok'}`). |
+
+Runtime/environment notes: bumped `redis==5.2.1` → `redis==6.1.0` because `kombu 5.7.0` (installed with `celery==5.4.0`) requires `redis>=6.1.0`; also removed the now-unused `type: ignore` in `app/api/health.py` and passed `disable_existing_loggers=False` in `alembic/env.py` so migrations do not silence module loggers.
 
 ## T13 — files created or modified
 - Created: `backend/app/modules/uploads/{state,queue}.py`, `backend/tests/uploads/{test_upload_state,test_upload_complete_api}.py`.
@@ -271,4 +288,4 @@ Environment note: Docker is unavailable, so PostgreSQL 16.16 was installed with 
 7. Open product questions listed at the end of `02-requirements.md` (concurrency target, lossless uploads, anonymous playback) can change `03` materially.
 
 ## Next task
-**T14 — Celery worker foundation.** Read `13-build-plan.md` → T14, `04`, `07`, `09`, and `app/worker/*`. Depends on T13.
+**T15 — Audio probing and validation task.** Read `13-build-plan.md` → T15, `07`, `08`, `uploads/*`, and `app/worker/*`. Depends on T14, T11.

@@ -12,7 +12,7 @@ Rules: pin exact versions; add a dependency only when a task needs it; record ev
 | SQLAlchemy | 2.0.36 | ORM/Core, 2.0 typed API. |
 | alembic | 1.14.0 | Migrations. |
 | psycopg[binary] | 3.2.3 | PostgreSQL driver (psycopg 3). `binary` extra avoids needing libpq headers; consider source build in production images. |
-| redis | 5.2.1 | Redis client for readiness checks and later rate limiting. |
+| redis | 6.1.0 | Redis client for readiness checks, Celery broker (`kombu 5.7.0` requires `redis>=6.1.0`), and later rate limiting. |
 | celery | 5.4.0 | Background jobs. |
 | argon2-cffi | 23.1.0 | argon2id password hashing (T04). Defaults = RFC 9106 low-memory profile (t=3, m=64 MiB, p=4). Pulls in `argon2-cffi-bindings`. |
 | PyJWT | 2.15.1 | HS256 access JWTs with required claims and signature/expiry validation (T05); pinned after checking the current PyPI release. |
