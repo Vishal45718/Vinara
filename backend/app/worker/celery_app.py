@@ -1,10 +1,95 @@
-"""Celery application. Task modules are registered here as they are implemented (T14+)."""
+"""Celery application, base task with logging context, and DB session helper."""
 
 from __future__ import annotations
 
-from celery import Celery
+import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar, Token
+from typing import Any
+
+from celery import Celery, Task
+from celery.signals import worker_process_init
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
+from app.core.logging import configure_logging
+from app.db.session import get_session_factory
+from app.worker.queues import QUEUE_DEFAULT, TASK_QUEUES, TASK_ROUTES
+
+logger = logging.getLogger(__name__)
+
+_task_log_context: ContextVar[dict[str, str] | None] = ContextVar("task_log_context", default=None)
+
+DEFAULT_SOFT_TIME_LIMIT_SECONDS = 600
+DEFAULT_TIME_LIMIT_SECONDS = 660
+
+
+def get_task_log_context() -> dict[str, str] | None:
+    """Return active Celery task logging metadata, if executing inside a task."""
+    return _task_log_context.get()
+
+
+class SonaraTask(Task):  # type: ignore[misc]
+    """Base Celery task providing structured task logging context and lifecycle hooks."""
+
+    abstract = True
+    _ctx_token: Token[dict[str, str] | None] | None = None
+
+    def before_start(
+        self, task_id: str, args: tuple[Any, ...], kwargs: dict[str, Any]
+    ) -> None:
+        del args, kwargs
+        self._ctx_token = _task_log_context.set({"task_id": task_id, "task_name": self.name})
+        logger.info("task.start name=%s task_id=%s retries=%s", self.name, task_id, self.request.retries)
+
+    def after_return(
+        self,
+        status: str,
+        retval: Any,
+        task_id: str,
+        args: tuple[Any, ...],
+        kwargs: dict[str, Any],
+        einfo: Any,
+    ) -> None:
+        del retval, args, kwargs, einfo
+        logger.info("task.finish name=%s task_id=%s status=%s", self.name, task_id, status)
+        if self._ctx_token is not None:
+            _task_log_context.reset(self._ctx_token)
+            self._ctx_token = None
+
+    def on_retry(
+        self, exc: Exception, task_id: str, args: tuple[Any, ...], kwargs: dict[str, Any], einfo: Any
+    ) -> None:
+        del args, kwargs, einfo
+        logger.warning(
+            "task.retry name=%s task_id=%s retries=%s error=%s",
+            self.name,
+            task_id,
+            self.request.retries,
+            exc,
+        )
+
+    def on_failure(
+        self, exc: Exception, task_id: str, args: tuple[Any, ...], kwargs: dict[str, Any], einfo: Any
+    ) -> None:
+        del args, kwargs, einfo
+        logger.error("task.failure name=%s task_id=%s error=%s", self.name, task_id, exc)
+
+
+@contextmanager
+def task_session(session_factory: sessionmaker[Session] | None = None) -> Iterator[Session]:
+    """Yield a fresh SQLAlchemy session for one task attempt; never held across retries."""
+    factory = session_factory or get_session_factory()
+    session = factory()
+    try:
+        yield session
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
 
 settings = get_settings()
 
@@ -15,13 +100,25 @@ celery_app = Celery(
     include=["app.worker.tasks"],
 )
 celery_app.conf.update(
-    task_default_queue="default",
+    task_default_queue=QUEUE_DEFAULT,
+    task_queues=TASK_QUEUES,
+    task_routes=TASK_ROUTES,
     task_acks_late=True,  # a crashed worker must not lose a transcoding job
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,  # long FFmpeg jobs: do not hoard tasks
+    task_soft_time_limit=DEFAULT_SOFT_TIME_LIMIT_SECONDS,
+    task_time_limit=DEFAULT_TIME_LIMIT_SECONDS,
+    broker_connection_retry_on_startup=True,
+    broker_transport_options={"visibility_timeout": 3600},
+    result_expires=3600,
     task_serializer="json",
     result_serializer="json",
     accept_content=["json"],
     timezone="UTC",
     enable_utc=True,
 )
+
+
+@worker_process_init.connect
+def _configure_worker_logging(**_kwargs: Any) -> None:
+    configure_logging(get_settings())

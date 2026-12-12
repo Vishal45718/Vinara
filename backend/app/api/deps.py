@@ -8,7 +8,7 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.modules.uploads.queue import InMemoryProcessingQueue, ProcessingQueue
+from app.modules.uploads.queue import CeleryProcessingQueue, ProcessingQueue
 from app.platform.storage.base import ObjectStorage
 from app.platform.storage.s3 import S3ObjectStorage
 
@@ -26,7 +26,7 @@ def get_object_storage(request: Request) -> ObjectStorage:
 def get_processing_queue(request: Request) -> ProcessingQueue:
     queue: ProcessingQueue | None = getattr(request.app.state, "processing_queue", None)
     if queue is None:
-        queue = InMemoryProcessingQueue()
+        queue = CeleryProcessingQueue()
         request.app.state.processing_queue = queue
     return queue
 

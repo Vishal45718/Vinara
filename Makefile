@@ -38,7 +38,7 @@ backend-dev: ## Run the API with reload
 	cd backend && .venv/bin/uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 worker: ## Run the Celery worker
-	cd backend && .venv/bin/celery -A app.worker.celery_app:celery_app worker --loglevel=INFO
+	cd backend && .venv/bin/celery -A app.worker.celery_app:celery_app worker --loglevel=INFO -Q default,transcode
 
 migrate: ## Apply Alembic migrations
 	cd backend && .venv/bin/alembic upgrade head

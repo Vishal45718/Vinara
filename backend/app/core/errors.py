@@ -54,3 +54,9 @@ class StorageError(DomainError):
     status_code = 503
     default_code = "storage_unavailable"
     default_message = "Object storage is currently unavailable."
+
+
+class QueueError(DomainError):
+    status_code = 503
+    default_code = "queue_unavailable"
+    default_message = "Background task queue is currently unavailable."

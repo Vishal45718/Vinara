@@ -25,7 +25,7 @@ exclude = ["alembic/"]
 disable_error_code = ["import-untyped"]
 
 [[tool.mypy.overrides]]
-module = ["celery", "celery.*", "boto3.*", "botocore.*"]
+module = ["celery", "celery.*", "kombu", "kombu.*", "boto3.*", "botocore.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
@@ -38,5 +38,6 @@ addopts = "-q --strict-markers"
 markers = [
     "db: needs a reachable PostgreSQL server (skipped with a reason if unavailable; set REQUIRE_DB=1 to fail instead)",
     "storage: needs a reachable MinIO/S3 server (skipped with a reason if unavailable; set REQUIRE_STORAGE=1 to fail instead)",
+    "redis: needs a reachable Redis server (skipped with a reason if unavailable; set REQUIRE_REDIS=1 to fail instead)",
 ]
 filterwarnings = ["error::DeprecationWarning:app.*"]
