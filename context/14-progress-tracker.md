@@ -3,13 +3,14 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T15 — Audio probing and validation task.
-- **Next task (exact):** **T16 — FFmpeg AAC renditions as HLS (fMP4).**
-- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migrations `0001`–`0002` create the core tables plus `song_assets` and `songs.active_asset_id`, authentication, artist profiles, albums, song metadata management, public/dashboard catalogue APIs, object storage adapters, presigned upload init + completion, Celery worker foundation (`default` + `transcode` queues), and `ffprobe` audio probing/validation (`VALIDATED` / `REJECTED` + `FAILED` with temp-dir cleanup and idempotency) are live. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
+- **Last completed task:** T16 — FFmpeg AAC renditions as HLS (fMP4).
+- **Next task (exact):** **T17 — Manifests, rendition persistence, failure handling, cleanup.**
+- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migrations `0001`–`0002` create the core tables plus `song_assets` and `songs.active_asset_id`, authentication, artist profiles, albums, song metadata management, public/dashboard catalogue APIs, object storage adapters, presigned upload init + completion, Celery worker foundation, `ffprobe` validation, and the AAC fMP4 HLS transcoder + source-capped bitrate ladder (`uploads/ladder.py`, `uploads/transcode.py`) are live. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
 
 ## Completed tasks
 | Task | Date | Summary |
 |---|---|---|
+| T16 | 2026-12-12 | Configurable bitrate ladder capped by source bitrate/lossless codec (`uploads/ladder.py`), arg-list FFmpeg AAC fMP4 HLS transcoder (`uploads/transcode.py`) with 6 s segments, `init.mp4`, `#EXTINF` duration parsing, and `TranscodeError` handling, `Settings.transcode_aac_bitrates_kbps`, and 8 unit + real-FFmpeg tests; 343 passed, 2 skipped. |
 | T15 | 2026-12-12 | Arg-list `ffprobe` runner & audio/codec/duration/video-stream validator (`uploads/probe.py`), temp-dir processing orchestration (`uploads/processing.py`) setting `VALIDATED`/`REJECTED`, saving `probe` JSON + `duration_ms`, preserving `READY` v1 when v2 fails, wired into `uploads.process_upload`, and 15 new unit/FFmpeg/DB tests; 335 passed, 2 skipped. |
 | T14 | 2026-12-12 | Celery `default` + `transcode` queues & routing (`worker/queues.py`), `SonaraTask` logging context + `task_session` DB helper + time limits/acks_late (`worker/celery_app.py`), `uploads.process_upload` stub task with retry/backoff (`worker/tasks.py`), `CeleryProcessingQueue` (`uploads/queue.py`) + `QueueError` 503 wired via `deps.py`, `redis==6.1.0` compatibility bump for `kombu 5.7.0`, `docs/workers.md`, and 8 new unit/Redis-DB integration tests + live Celery worker smoke run; 320 passed, 2 skipped. |
 | T13 | 2026-12-12 | Table-driven song/asset state machine (`uploads/state.py`), `ProcessingQueue` Protocol + `InMemoryProcessingQueue` (`uploads/queue.py`), `POST /songs/{song_id}/upload-complete` (HEAD object & size checks, idempotent repeat without double-enqueue, checksum mismatch guard, ownership/RBAC, queue-failure recovery), updated `06` & `07`, and 10 new unit/DB tests; 312 passed, 2 skipped. |
@@ -25,6 +26,22 @@ Update this file at the end of every task. Never record a command as passed unle
 | T03 | 2026-12-11 | Models and migration `0001` for users, refresh_tokens, artists, albums, songs, song_artists with constraints, partial/expression indexes and FK rules; 36 new constraint tests; ADR-019. |
 | T02 | 2026-12-11 | PostgreSQL test harness (isolated `_test` database, Alembic-migrated, transactional sessions), skip/`REQUIRE_DB` policy, migration round-trip and drift tests, `make test-db` and `make db-reset`. |
 | T01 | 2026-12-09 | Monorepo scaffold, 15 context documents, AGENTS/CLAUDE/GEMINI, FastAPI skeleton with health/ready, Celery config, Alembic config, Next.js shell with tokens and placeholder pages, Docker Compose infra, Makefile, capacity model script. |
+
+## T16 — files created or modified
+- Created: `backend/app/modules/uploads/{ladder,transcode}.py`, `backend/tests/uploads/test_transcode_and_ladder.py`.
+- Modified: `backend/app/core/config.py` (`transcode_aac_bitrates_kbps`, `transcode_timeout_seconds`), `context/{13-build-plan,14-progress-tracker}.md`.
+
+## T16 — commands executed and results
+| Command | Result |
+|---|---|
+| Environment check (`localhost:5433` PG 16, `localhost:6379` Redis, `.venv311` Python 3.11.18, `ffmpeg`/`ffprobe` n9.1) | Passed (`5433: (True, 'ok')`, `redis: True`, `/usr/bin/ffmpeg`, `/usr/bin/ffprobe`). |
+| `cd backend && .venv311/bin/ruff format --check .` | Passed; 123 files already formatted. |
+| `cd backend && .venv311/bin/ruff check .` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 77 source files (`strict`). |
+| `cd backend && .venv311/bin/pytest tests/uploads/test_transcode_and_ladder.py` | Passed; 8 unit & real-FFmpeg tests (64k/128k/320k lossless + 64k/128k lossy capping). |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest -rs` | `343 passed, 2 skipped` (`storage`-marked MinIO tests skipped), 1 third-party Starlette deprecation warning. |
+
+Runtime/environment notes: checks ran in `backend/.venv311` (Python 3.11.18) with `ffmpeg`/`ffprobe` n9.1 against PostgreSQL 16.6 (`localhost:5433`) and Redis (`localhost:6379`). T17 will wire `transcode_hls_aac` into `process_uploaded_asset` alongside master playlist generation, media-bucket upload, and `song_variants` persistence.
 
 ## T15 — files created or modified
 - Created: `backend/app/modules/uploads/{probe,processing}.py`, `backend/tests/uploads/test_probe_and_processing.py`.
@@ -305,4 +322,4 @@ Environment note: Docker is unavailable, so PostgreSQL 16.16 was installed with 
 7. Open product questions listed at the end of `02-requirements.md` (concurrency target, lossless uploads, anonymous playback) can change `03` materially.
 
 ## Next task
-**T16 — FFmpeg AAC renditions as HLS (fMP4).** Read `13-build-plan.md` → T16, `07`, `uploads/*`, and `app/worker/*`. Depends on T15.
+**T17 — Manifests, rendition persistence, failure handling, cleanup.** Read `13-build-plan.md` → T17, `05`, `06`, `07`, `uploads/*`, and `docs/workers.md`. Depends on T16.

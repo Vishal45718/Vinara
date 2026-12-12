@@ -24,7 +24,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T13 | Upload completion and processing state machine | 3 | [x] |
 | T14 | Celery worker foundation | 3 | [x] |
 | T15 | Audio probing and validation task | 3 | [x] |
-| T16 | FFmpeg AAC renditions as HLS (fMP4) | 3 | [ ] |
+| T16 | FFmpeg AAC renditions as HLS (fMP4) | 3 | [x] |
 | T17 | Manifests, rendition persistence, failure handling, cleanup | 3 | [ ] |
 | T18 | Authorised streaming: signed manifest URLs | 4 | [ ] |
 | T19 | Web HLS playback engine | 4 | [ ] |
@@ -185,7 +185,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check` (tests generate audio with `ffmpeg -f lavfi`; skip with explicit message if FFmpeg is missing).
 - **Acceptance:** valid audio passes; text file renamed `.mp3` is rejected; silent/zero-length rejected; temp files removed.
 
-### T16 — FFmpeg AAC renditions as HLS (fMP4)  [ ]
+### T16 — FFmpeg AAC renditions as HLS (fMP4)  [x]
 - **Objective:** Generate 64/128/320 kbps AAC HLS renditions.
 - **Files:** `B/modules/uploads/{transcode,ladder}.py`, tests.
 - **Depends on:** T15.

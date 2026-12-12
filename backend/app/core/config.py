@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     s3_presign_upload_ttl_seconds: int = 900
     s3_force_path_style: bool = True
     upload_max_size_bytes: int = 200 * 1024 * 1024
+    transcode_aac_bitrates_kbps: list[int] = Field(default_factory=lambda: [64, 128, 320])
+    transcode_timeout_seconds: float = 300.0
 
     healthcheck_timeout_seconds: float = 2.0
 
@@ -49,6 +51,13 @@ class Settings(BaseSettings):
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):
             return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @field_validator("transcode_aac_bitrates_kbps", mode="before")
+    @classmethod
+    def _split_bitrates(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [int(item.strip()) for item in value.split(",") if item.strip()]
         return value
 
     @property
