@@ -26,7 +26,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T15 | Audio probing and validation task | 3 | [x] |
 | T16 | FFmpeg AAC renditions as HLS (fMP4) | 3 | [x] |
 | T17 | Manifests, rendition persistence, failure handling, cleanup | 3 | [x] |
-| T18 | Authorised streaming: signed manifest URLs | 4 | [ ] |
+| T18 | Authorised streaming: signed manifest URLs | 4 | [x] |
 | T19 | Web HLS playback engine | 4 | [ ] |
 | T20 | Playback controls and queue state | 4 | [ ] |
 | T21 | Playback event ingestion | 4 | [ ] |
@@ -204,7 +204,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 ---
 # Phase 4 — Playback
 
-### T18 — Authorised streaming: signed manifest URLs  [ ]
+### T18 — Authorised streaming: signed manifest URLs  [x]
 - **Objective:** `GET /songs/{id}/stream` plus edge token validation for local MinIO.
 - **Files:** `B/modules/streaming/{signer,service,router,schemas}.py`, `infra/edge/*` (edge validation config), `docker-compose.yml` (edge service), `context/15-…` (ADR-009 status), tests.
 - **Depends on:** T17, T05.

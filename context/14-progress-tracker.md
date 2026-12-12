@@ -3,13 +3,14 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T17 — Manifests, rendition persistence, failure handling, cleanup.
-- **Next task (exact):** **T18 — Authorised streaming: signed manifest URLs.**
-- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migrations `0001`–`0003` create the core tables plus `song_assets`, `songs.active_asset_id`, and `song_variants`, and authentication, artist profiles, albums, song metadata management, public/dashboard catalogue APIs, object storage adapters, presigned upload init + completion, upload retry (`POST /songs/{song_id}/retry`), Celery worker foundation, `ffprobe` validation, AAC fMP4 HLS transcoding, master playlist generation, media-bucket upload, atomic rendition publishing, failure handling, and hourly abandoned-upload cleanup (> 24 h) are live. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
+- **Last completed task:** T18 — Authorised streaming: signed manifest URLs.
+- **Next task (exact):** **T19 — Web HLS playback engine.**
+- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migrations `0001`–`0003` create the core tables plus `song_assets`, `songs.active_asset_id`, and `song_variants`, and authentication, artist profiles, albums, song metadata management, public/dashboard catalogue APIs, object storage adapters, presigned upload init + completion, upload retry (`POST /songs/{song_id}/retry`), Celery worker foundation, `ffprobe` validation, AAC fMP4 HLS transcoding, master/variant manifest generation, media-bucket publishing, cleanup, and authorised streaming (`GET /songs/{song_id}/stream`, `StreamSigner`, local edge validation proxy + SigV4 origin proxy) are live. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
 
 ## Completed tasks
 | Task | Date | Summary |
 |---|---|---|
+| T18 | 2026-12-12 | `StreamSigner` Protocol & `HmacEdgeStreamSigner` (`streaming/signer.py`), `StreamingService` + `GET /songs/{song_id}/stream` (`Cache-Control: private, no-store`, preference/entitlement quality capping, `403 quality_not_allowed` / `409 song_not_ready` / `404 song_not_found`, redacted token logs), cross-module read helpers (`CatalogueService.get_active_song_or_raise`, `UploadService.get_playable_asset`), local CDN edge proxy (`infra/edge/{edge_proxy.py,Dockerfile,README.md}`, AWS SigV4 origin fetch + `master.m3u8` tier filtering + `Range` support, Compose `edge` service), updated `06`/`07`/`15` (ADR-009), and 6 unit/DB/live-edge tests (+1 MinIO storage test skipped); 362 passed, 4 skipped. |
 | T17 | 2026-12-12 | `SongVariant` model & migration `0003_song_variants`, HLS master playlist renderer (`uploads/manifest.py`), media-bucket upload + single-transaction rendition publisher & failure persistence (`uploads/publish.py`), > 24 h abandoned upload cleanup + Celery hourly beat task (`uploads/cleanup.py`, `ObjectStorage.delete`), `POST /songs/{song_id}/retry` (artist owner/admin), `ProcessUploadTask.on_failure` exhaustion handling, full pipeline wiring (`uploads/processing.py`), updated `docs/workers.md` & `06-api-contract.md`, and 19 new unit/FFmpeg/DB/Redis tests; 357 passed, 3 skipped. |
 | T16 | 2026-12-12 | Configurable bitrate ladder capped by source bitrate/lossless codec (`uploads/ladder.py`), arg-list FFmpeg AAC fMP4 HLS transcoder (`uploads/transcode.py`) with 6 s segments, `init.mp4`, `#EXTINF` duration parsing, and `TranscodeError` handling, `Settings.transcode_aac_bitrates_kbps`, and 8 unit + real-FFmpeg tests; 343 passed, 2 skipped. |
 | T15 | 2026-12-12 | Arg-list `ffprobe` runner & audio/codec/duration/video-stream validator (`uploads/probe.py`), temp-dir processing orchestration (`uploads/processing.py`) setting `VALIDATED`/`REJECTED`, saving `probe` JSON + `duration_ms`, preserving `READY` v1 when v2 fails, wired into `uploads.process_upload`, and 15 new unit/FFmpeg/DB tests; 335 passed, 2 skipped. |
@@ -27,6 +28,23 @@ Update this file at the end of every task. Never record a command as passed unle
 | T03 | 2026-12-11 | Models and migration `0001` for users, refresh_tokens, artists, albums, songs, song_artists with constraints, partial/expression indexes and FK rules; 36 new constraint tests; ADR-019. |
 | T02 | 2026-12-11 | PostgreSQL test harness (isolated `_test` database, Alembic-migrated, transactional sessions), skip/`REQUIRE_DB` policy, migration round-trip and drift tests, `make test-db` and `make db-reset`. |
 | T01 | 2026-12-09 | Monorepo scaffold, 15 context documents, AGENTS/CLAUDE/GEMINI, FastAPI skeleton with health/ready, Celery config, Alembic config, Next.js shell with tokens and placeholder pages, Docker Compose infra, Makefile, capacity model script. |
+
+## T18 — files created or modified
+- Created: `backend/app/modules/streaming/{signer,schemas,service,router}.py`, `infra/edge/{edge_proxy.py,Dockerfile,README.md}`, `backend/tests/streaming/{__init__,test_streaming_signer_and_api}.py`.
+- Modified: `backend/app/core/config.py` (`stream_signing_secret`, `cdn_base_url`, `stream_url_ttl_seconds`, `streaming_{free,premium}_max_quality_kbps`, prod secret check), `backend/app/api/{deps,router}.py` (`get_stream_signer`, `StreamSignerDep`, `streaming_router`), `backend/app/modules/catalogue/service.py` (`get_active_song_or_raise`), `backend/app/modules/uploads/{schemas,service}.py` (`PlayableAssetInfo`, `get_playable_asset`), `docker-compose.yml`, `Makefile`, `backend/tests/{test_config_and_worker,auth/test_tokens}.py`, `context/{06-api-contract,07-audio-upload-and-streaming,13-build-plan,14-progress-tracker,15-architecture-decisions}.md`.
+
+## T18 — commands executed and results
+| Command | Result |
+|---|---|
+| Environment check (`localhost:5433` PG 16, `localhost:6379` Redis, `.venv311` Python 3.11.18, `ffmpeg`/`ffprobe` n9.1) | Passed (`pg: (True, 'ok')`, `redis: True`, `celery: 5.4.0`, `/usr/bin/ffmpeg`, `/usr/bin/ffprobe`). |
+| `cd backend && .venv311/bin/ruff format --check . ../infra/edge/edge_proxy.py` | Passed; 134 files already formatted. |
+| `cd backend && .venv311/bin/ruff check . ../infra/edge/edge_proxy.py` | Passed. |
+| `cd backend && .venv311/bin/mypy app ../infra/edge/edge_proxy.py` | Passed; 85 source files (`strict`). |
+| `docker compose config --quiet` (with placeholder env values) | Passed (`compose config OK`). |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest tests/streaming/test_streaming_signer_and_api.py tests/auth/test_tokens.py -rs` | Passed; 13 passed, 1 skipped (`storage`-marked MinIO test skipped), 1 third-party Starlette deprecation warning. |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest -rs` | Passed; `362 passed, 4 skipped` (`storage`-marked MinIO tests skipped because MinIO is not running locally), 1 third-party Starlette deprecation warning. |
+
+Runtime/environment notes: checks ran in `backend/.venv311` (Python 3.11.18) with `ffmpeg`/`ffprobe` n9.1 against PostgreSQL 16.6 (`localhost:5433`) and Redis (`localhost:6379`). Loopback edge-proxy integration tests used `httpx.Client(trust_env=False)` against an in-process SigV4-checking origin server + `infra/edge/edge_proxy.py`; the live MinIO edge test skipped explicitly because MinIO is not running on `localhost:9000`.
 
 ## T17 — files created or modified
 - Created: `backend/alembic/versions/0003_song_variants.py`, `backend/app/modules/uploads/{manifest,publish,cleanup}.py`, `backend/tests/uploads/test_manifest_publish_cleanup.py`.
