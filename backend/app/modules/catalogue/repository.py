@@ -18,8 +18,10 @@ class CatalogueRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def get_active_song(self, song_id: UUID) -> Song | None:
+    def get_active_song(self, song_id: UUID, *, for_update: bool = False) -> Song | None:
         statement = select(Song).where(Song.id == song_id, Song.deleted_at.is_(None))
+        if for_update:
+            statement = statement.with_for_update()
         return self._session.scalars(statement).first()
 
     def get_credits(self, song_id: UUID) -> list[SongArtist]:
@@ -132,6 +134,10 @@ class CatalogueRepository:
         self._session.execute(delete(SongArtist).where(SongArtist.song_id == song_id))
         self._session.flush()
         self._insert_credits(song_id, credits)
+
+    def delete_song(self, song: Song) -> None:
+        self._session.delete(song)
+        self._session.flush()
 
     def flush(self) -> None:
         self._session.flush()

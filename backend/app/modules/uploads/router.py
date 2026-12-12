@@ -14,12 +14,14 @@ from app.modules.uploads.schemas import (
     UploadCompleteResponse,
     UploadInitRequest,
     UploadInitResponse,
+    UploadRetryResponse,
 )
 from app.modules.uploads.service import UploadService
 from app.modules.users.models import User
 
 router = APIRouter(prefix="/songs", tags=["uploads"])
 _ARTIST = Depends(require_role(UserRole.ARTIST))
+_ARTIST_OR_ADMIN = Depends(require_role(UserRole.ARTIST, UserRole.ADMIN))
 
 
 @router.post("/upload-init", response_model=UploadInitResponse, status_code=status.HTTP_201_CREATED)
@@ -51,4 +53,23 @@ def complete_song_upload(
     """Role artist (owner only). Verifies uploaded object and enqueues async processing."""
     return UploadService(db, storage, request.app.state.settings, queue).complete_upload(
         song_id, user.id, body
+    )
+
+
+@router.post(
+    "/{song_id}/retry",
+    response_model=UploadRetryResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def retry_failed_song_upload(
+    song_id: UUID,
+    db: DbSession,
+    storage: ObjectStorageDep,
+    queue: ProcessingQueueDep,
+    request: Request,
+    user: User = _ARTIST_OR_ADMIN,
+) -> UploadRetryResponse:
+    """Role artist (owner) or admin. Re-queues a FAILED song's latest upload for processing."""
+    return UploadService(db, storage, request.app.state.settings, queue).retry_failed_upload(
+        song_id, user.id, user.role
     )

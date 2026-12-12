@@ -34,6 +34,7 @@ class FakeS3Client:
         self.head_error: Exception | None = None
         self.download_error: Exception | None = None
         self.upload_error: Exception | None = None
+        self.delete_error: Exception | None = None
         self.presign_error: Exception | None = None
         self.public_access_error: Exception | None = None
 
@@ -84,6 +85,11 @@ class FakeS3Client:
         del filename, bucket, key, ExtraArgs
         if self.upload_error is not None:
             raise self.upload_error
+
+    def delete_object(self, *, Bucket: str, Key: str) -> None:
+        del Bucket, Key
+        if self.delete_error is not None:
+            raise self.delete_error
 
 
 def _client_error(code: str, status: int = 500) -> ClientError:
@@ -139,6 +145,9 @@ def test_in_memory_storage_satisfies_protocol_and_round_trips(tmp_path: Path) ->
     assert storage.list_keys(bucket="sonara-originals", prefix="originals/s1/") == [
         "originals/s1/v1/source.flac"
     ]
+    storage.delete(bucket="sonara-originals", key="originals/s1/v1/source.flac")
+    assert storage.head(bucket="sonara-originals", key="originals/s1/v1/source.flac") is None
+    storage.delete(bucket="sonara-originals", key="originals/s1/v1/source.flac")
 
 
 def test_in_memory_storage_rejects_traversal_and_missing_downloads(tmp_path: Path) -> None:
@@ -237,6 +246,10 @@ def test_s3_error_mapping_and_head_not_found(tmp_path: Path) -> None:
             content_type="audio/mpeg",
             cache_control=None,
         )
+
+    fake.delete_error = _client_error("InternalError", 500)
+    with pytest.raises(StorageError):
+        storage.delete(bucket="b", key="k/file.mp3")
 
 
 def test_ensure_private_buckets_is_idempotent_and_tolerates_minio_not_implemented() -> None:

@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     s3_presign_upload_ttl_seconds: int = 900
     s3_force_path_style: bool = True
     upload_max_size_bytes: int = 200 * 1024 * 1024
+    abandoned_upload_ttl_hours: int = Field(default=24, ge=1)
     transcode_aac_bitrates_kbps: list[int] = Field(default_factory=lambda: [64, 128, 320])
     transcode_timeout_seconds: float = 300.0
 

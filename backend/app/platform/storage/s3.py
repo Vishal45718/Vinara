@@ -256,3 +256,11 @@ class S3ObjectStorage:
             self._client.upload_file(str(Path(path)), safe_bucket, safe_key, ExtraArgs=extra_args)
         except (ClientError, BotoCoreError) as exc:
             raise StorageError("Failed to upload object to storage.") from exc
+
+    def delete(self, *, bucket: str, key: str) -> None:
+        safe_bucket = validate_bucket_name(bucket)
+        safe_key = validate_storage_key(key)
+        try:
+            self._client.delete_object(Bucket=safe_bucket, Key=safe_key)
+        except (ClientError, BotoCoreError) as exc:
+            raise StorageError("Failed to delete object from storage.") from exc

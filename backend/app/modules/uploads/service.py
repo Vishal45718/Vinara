@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.errors import ConflictError, DomainError, NotFoundError
-from app.db.enums import SongAssetStatus, SongStatus
+from app.db.enums import SongAssetStatus, SongStatus, UserRole
 from app.modules.catalogue.schemas import SongCreate
 from app.modules.catalogue.service import CatalogueService
 from app.modules.uploads.models import SongAsset
@@ -22,6 +22,7 @@ from app.modules.uploads.schemas import (
     UploadCompleteResponse,
     UploadInitRequest,
     UploadInitResponse,
+    UploadRetryResponse,
 )
 from app.modules.uploads.state import (
     AssetTransition,
@@ -220,6 +221,46 @@ class UploadService:
             raise
 
         return UploadCompleteResponse(song_id=song.id, status=song.status)
+
+    def retry_failed_upload(
+        self,
+        song_id: UUID,
+        actor_user_id: UUID,
+        role: UserRole,
+    ) -> UploadRetryResponse:
+        """Reset a FAILED song and its latest upload asset to PROCESSING and enqueue once."""
+        if self._queue is None:
+            raise RuntimeError("ProcessingQueue is required to retry upload processing.")
+
+        song = self._catalogue.require_song_for_retry(song_id, actor_user_id, role, for_update=True)
+        next_song = next_song_status(song.status, SongTransition.RETRY)
+        asset = self._assets.get_latest_for_song_for_update(song.id)
+        if asset is None:
+            raise ConflictError(
+                "No uploaded asset exists to retry for this song.",
+                code="invalid_state_transition",
+            )
+        next_asset = next_asset_status(asset.status, AssetTransition.RETRY)
+
+        previous_asset_status = asset.status
+        previous_song_status = song.status
+        previous_status_reason = song.status_reason
+
+        asset.status = next_asset
+        self._catalogue.set_upload_status(song, next_song, status_reason=None, commit=False)
+        self._session.commit()
+
+        try:
+            self._queue.enqueue_process_upload(asset.id)
+        except Exception:
+            asset.status = previous_asset_status
+            self._catalogue.set_upload_status(
+                song, previous_song_status, status_reason=previous_status_reason, commit=False
+            )
+            self._session.commit()
+            raise
+
+        return UploadRetryResponse(song_id=song.id, asset_id=asset.id, status=song.status)
 
 
 def _constraint_name(exc: IntegrityError) -> str | None:

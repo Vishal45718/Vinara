@@ -9,12 +9,17 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.db.enums import SongArtistRole
+from app.db.enums import (
+    SongArtistRole,
+    SongVariantCodec,
+    SongVariantContainer,
+    SongVariantStatus,
+)
 from app.db.registry import registry_loaded
 from app.modules.artists.models import Album, Artist
 from app.modules.auth.models import RefreshToken
 from app.modules.catalogue.models import Song, SongArtist
-from app.modules.uploads.models import SongAsset
+from app.modules.uploads.models import SongAsset, SongVariant
 from app.modules.users.models import User
 
 assert registry_loaded
@@ -108,3 +113,28 @@ def make_song_asset(session: Session, song: Song, **overrides: Any) -> SongAsset
     session.add(asset)
     session.flush()
     return asset
+
+
+def make_song_variant(session: Session, asset: SongAsset, **overrides: Any) -> SongVariant:
+    bitrate = int(overrides.get("bitrate_kbps", 128))
+    codec = overrides.get("codec", SongVariantCodec.AAC)
+    codec_val = codec.value if isinstance(codec, SongVariantCodec) else str(codec)
+    prefix = f"media/{asset.song_id}/v{asset.version}/{codec_val}/{bitrate}k"
+    values: dict[str, Any] = {
+        "song_id": asset.song_id,
+        "asset_id": asset.id,
+        "codec": codec,
+        "bitrate_kbps": bitrate,
+        "container": SongVariantContainer.HLS_FMP4,
+        "bucket": "sonara-media",
+        "playlist_key": f"{prefix}/index.m3u8",
+        "segment_prefix": prefix,
+        "size_bytes": 16_000,
+        "duration_ms": 1_000,
+        "segment_count": 1,
+        "status": SongVariantStatus.READY,
+    }
+    variant = SongVariant(**{**values, **overrides})
+    session.add(variant)
+    session.flush()
+    return variant

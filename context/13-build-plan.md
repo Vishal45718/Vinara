@@ -25,7 +25,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T14 | Celery worker foundation | 3 | [x] |
 | T15 | Audio probing and validation task | 3 | [x] |
 | T16 | FFmpeg AAC renditions as HLS (fMP4) | 3 | [x] |
-| T17 | Manifests, rendition persistence, failure handling, cleanup | 3 | [ ] |
+| T17 | Manifests, rendition persistence, failure handling, cleanup | 3 | [x] |
 | T18 | Authorised streaming: signed manifest URLs | 4 | [ ] |
 | T19 | Web HLS playback engine | 4 | [ ] |
 | T20 | Playback controls and queue state | 4 | [ ] |
@@ -193,7 +193,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check` (real FFmpeg on generated sine input).
 - **Acceptance:** output playlists and segments exist, durations sum to source ± 0.5 s, bitrates within tolerance, ladder omits renditions above source quality.
 
-### T17 — Manifests, rendition persistence, failure handling, cleanup  [ ]
+### T17 — Manifests, rendition persistence, failure handling, cleanup  [x]
 - **Objective:** Finish the pipeline: master playlist, upload to media bucket, `song_variants`, READY/FAILED.
 - **Files:** `B/modules/uploads/{manifest,publish,cleanup}.py`, migration for `song_variants`, tests, `docs/workers.md`.
 - **Depends on:** T16.

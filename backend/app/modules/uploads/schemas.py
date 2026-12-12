@@ -99,3 +99,9 @@ class UploadCompleteRequest(BaseModel):
 class UploadCompleteResponse(BaseModel):
     song_id: UUID
     status: SongStatus
+
+
+class UploadRetryResponse(BaseModel):
+    song_id: UUID
+    asset_id: UUID
+    status: SongStatus

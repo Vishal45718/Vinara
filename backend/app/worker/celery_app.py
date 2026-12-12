@@ -9,13 +9,19 @@ from contextvars import ContextVar, Token
 from typing import Any
 
 from celery import Celery, Task
+from celery.schedules import crontab
 from celery.signals import worker_process_init
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.db.session import get_session_factory
-from app.worker.queues import QUEUE_DEFAULT, TASK_QUEUES, TASK_ROUTES
+from app.worker.queues import (
+    CLEANUP_ABANDONED_UPLOADS_TASK_NAME,
+    QUEUE_DEFAULT,
+    TASK_QUEUES,
+    TASK_ROUTES,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -126,6 +132,12 @@ celery_app.conf.update(
     accept_content=["json"],
     timezone="UTC",
     enable_utc=True,
+    beat_schedule={
+        "cleanup-abandoned-uploads": {
+            "task": CLEANUP_ABANDONED_UPLOADS_TASK_NAME,
+            "schedule": crontab(minute=15),
+        }
+    },
 )
 
 

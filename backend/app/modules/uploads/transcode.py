@@ -22,8 +22,9 @@ _EXTINF_RE = re.compile(r"^#EXTINF:([0-9]+(?:\.[0-9]+)?),")
 class TranscodeError(Exception):
     """Permanent transcode failure carrying a short, user-safe reason."""
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, *, bitrate_kbps: int | None = None) -> None:
         self.reason = reason
+        self.bitrate_kbps = bitrate_kbps
         super().__init__(reason)
 
 
@@ -116,7 +117,7 @@ def transcode_aac_variant(
         )
     except subprocess.TimeoutExpired as exc:
         logger.warning("ffmpeg timed out bitrate=%sk timeout=%s", bitrate_kbps, timeout_seconds)
-        raise TranscodeError("Audio transcoding timed out.") from exc
+        raise TranscodeError("Audio transcoding timed out.", bitrate_kbps=bitrate_kbps) from exc
 
     if proc.returncode != 0:
         logger.error(
@@ -125,18 +126,22 @@ def transcode_aac_variant(
             proc.returncode,
             proc.stderr.strip()[:500],
         )
-        raise TranscodeError("Audio transcoding failed.")
+        raise TranscodeError("Audio transcoding failed.", bitrate_kbps=bitrate_kbps)
 
     playlist_path = variant_dir / "index.m3u8"
     init_path = variant_dir / "init.mp4"
     segment_paths = tuple(sorted(variant_dir.glob("seg_*.m4s")))
     if not playlist_path.is_file() or not init_path.is_file() or not segment_paths:
-        raise TranscodeError("Audio transcoding produced incomplete HLS output.")
+        raise TranscodeError(
+            "Audio transcoding produced incomplete HLS output.", bitrate_kbps=bitrate_kbps
+        )
 
     playlist_text = playlist_path.read_text(encoding="utf-8")
     duration_ms = parse_hls_duration_ms(playlist_text)
     if duration_ms <= 0:
-        raise TranscodeError("Audio transcoding produced zero-duration output.")
+        raise TranscodeError(
+            "Audio transcoding produced zero-duration output.", bitrate_kbps=bitrate_kbps
+        )
 
     size_bytes = sum(path.stat().st_size for path in (init_path, *segment_paths))
     return TranscodedRendition(

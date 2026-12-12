@@ -24,6 +24,7 @@ class AssetTransition(StrEnum):
     UPLOAD_COMPLETE = "upload_complete"
     VALIDATE = "validate"
     REJECT = "reject"
+    RETRY = "retry"
 
 
 ALLOWED_SONG_TRANSITIONS: dict[tuple[SongStatus, SongTransition], SongStatus] = {
@@ -41,6 +42,8 @@ ALLOWED_ASSET_TRANSITIONS: dict[tuple[SongAssetStatus, AssetTransition], SongAss
     (SongAssetStatus.PENDING_UPLOAD, AssetTransition.UPLOAD_COMPLETE): SongAssetStatus.UPLOADED,
     (SongAssetStatus.UPLOADED, AssetTransition.VALIDATE): SongAssetStatus.VALIDATED,
     (SongAssetStatus.UPLOADED, AssetTransition.REJECT): SongAssetStatus.REJECTED,
+    (SongAssetStatus.UPLOADED, AssetTransition.RETRY): SongAssetStatus.UPLOADED,
+    (SongAssetStatus.REJECTED, AssetTransition.RETRY): SongAssetStatus.UPLOADED,
 }
 
 

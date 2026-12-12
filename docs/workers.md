@@ -3,7 +3,7 @@
 Sonara runs asynchronous audio validation and FFmpeg HLS transcoding in Celery workers backed by Redis (`CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND`).
 
 ## Queues and Routing (`app/worker/queues.py`)
-- **`default`**: lightweight operational/maintenance tasks (e.g. `system.ping`).
+- **`default`**: lightweight operational/maintenance tasks (e.g. `system.ping`, `uploads.cleanup_abandoned_uploads`).
 - **`transcode`**: CPU- and disk-intensive audio probing and FFmpeg transcoding tasks (e.g. `uploads.process_upload`).
 - Routing is configured declaratively via `TASK_ROUTES` on `celery_app`.
 
@@ -11,7 +11,12 @@ Sonara runs asynchronous audio validation and FFmpeg HLS transcoding in Celery w
 - **`task_acks_late=True`** and **`task_reject_on_worker_lost=True`**: if a worker crashes mid-transcode, the message is redelivered rather than lost.
 - **`worker_prefetch_multiplier=1`**: workers pull one task at a time so long FFmpeg jobs do not starve sibling workers.
 - **Time limits**: default `task_soft_time_limit=600` (10 min) and `task_time_limit=660` (11 min).
-- **Retries/backoff**: `uploads.process_upload` retries transient errors (`ConnectionError`, `TimeoutError`, `StorageError`) with exponential backoff (`retry_backoff=True`, `retry_backoff_max=60`, `retry_jitter=True`, `max_retries=3`).
+- **Retries/backoff & failure handling**:
+  - `uploads.process_upload` (`ProcessUploadTask`) retries transient errors (`ConnectionError`, `TimeoutError`, `StorageError`) with exponential backoff (`retry_backoff=True`, `retry_backoff_max=60`, `retry_jitter=True`, `max_retries=3`).
+  - Permanent audio probe/transcode errors mark the `song_assets` row `REJECTED` (preserving an active `READY` song when processing a re-upload) and set non-`READY` songs to `FAILED` with a safe `status_reason`.
+  - When transient retries exhaust or `SoftTimeLimitExceeded` fires, `ProcessUploadTask.on_failure` marks a `PROCESSING` song `FAILED` with a sanitized `status_reason` while leaving `asset.status = UPLOADED` so artists/admins can retry via `POST /api/v1/songs/{song_id}/retry`.
+  - All downloaded originals and generated HLS outputs live inside a per-job `TemporaryDirectory` cleaned on both success and failure; published artifacts are uploaded to `sonara-media` (`media/{song_id}/v{version}/aac/...`) with `Cache-Control: public, max-age=31536000, immutable` on `init.mp4`/`seg_*.m4s` and `public, max-age=300` on playlists, then committed in one DB transaction.
+- **Periodic cleanup (`uploads.cleanup_abandoned_uploads`)**: scheduled hourly in `beat_schedule` (`crontab(minute=15)`), removing `PENDING_UPLOAD` assets older than `ABANDONED_UPLOAD_TTL_HOURS` (default `24`), their uncompleted objects in `sonara-originals`, and empty `UPLOADING` draft songs (`SKIP LOCKED`).
 - **JSON-only serialization**: tasks accept UUID strings and primitive JSON arguments (never ORM objects).
 - **DB session isolation**: tasks open a short-lived SQLAlchemy session per attempt via `task_session()` and never hold a session open across retries.
 - **Logging context**: `SonaraTask` binds `task_id` and `task_name` to a `ContextVar` (`get_task_log_context()`) and emits start/finish/retry/failure logs.

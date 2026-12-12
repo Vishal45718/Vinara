@@ -239,19 +239,21 @@ def test_process_uploaded_asset_validates_audio_saves_probe_and_cleans_temp_file
     storage.put_bytes(bucket=asset.bucket, key=asset.storage_key, data=audio_bytes)
 
     outcome = process_uploaded_asset(db_session, storage, asset.id)
-    assert outcome["status"] == "validated"
+    assert outcome["status"] == "ready"
     db_session.refresh(asset)
     db_session.refresh(song)
     assert asset.status is SongAssetStatus.VALIDATED
     assert asset.probe is not None
     assert asset.probe["codec"] == "mp3"
+    assert asset.master_manifest_key == f"media/{song.id}/v1/aac/master.m3u8"
     assert song.duration_ms is not None and 1000 <= song.duration_ms <= 1400
-    assert song.status is SongStatus.PROCESSING
+    assert song.status is SongStatus.READY
+    assert song.active_asset_id == asset.id
     assert list(scratch_root.iterdir()) == []
 
-    # Idempotent repeat does not re-probe.
+    # Idempotent repeat does not re-probe or re-transcode.
     repeat = process_uploaded_asset(db_session, storage, asset.id)
-    assert repeat == {"asset_id": str(asset.id), "status": "already_validated"}
+    assert repeat == {"asset_id": str(asset.id), "status": "already_ready"}
 
 
 def test_process_uploaded_asset_rejects_corrupt_audio_and_sets_song_failed(

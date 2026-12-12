@@ -3,13 +3,14 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T16 — FFmpeg AAC renditions as HLS (fMP4).
-- **Next task (exact):** **T17 — Manifests, rendition persistence, failure handling, cleanup.**
-- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migrations `0001`–`0002` create the core tables plus `song_assets` and `songs.active_asset_id`, authentication, artist profiles, albums, song metadata management, public/dashboard catalogue APIs, object storage adapters, presigned upload init + completion, Celery worker foundation, `ffprobe` validation, and the AAC fMP4 HLS transcoder + source-capped bitrate ladder (`uploads/ladder.py`, `uploads/transcode.py`) are live. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
+- **Last completed task:** T17 — Manifests, rendition persistence, failure handling, cleanup.
+- **Next task (exact):** **T18 — Authorised streaming: signed manifest URLs.**
+- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migrations `0001`–`0003` create the core tables plus `song_assets`, `songs.active_asset_id`, and `song_variants`, and authentication, artist profiles, albums, song metadata management, public/dashboard catalogue APIs, object storage adapters, presigned upload init + completion, upload retry (`POST /songs/{song_id}/retry`), Celery worker foundation, `ffprobe` validation, AAC fMP4 HLS transcoding, master playlist generation, media-bucket upload, atomic rendition publishing, failure handling, and hourly abandoned-upload cleanup (> 24 h) are live. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
 
 ## Completed tasks
 | Task | Date | Summary |
 |---|---|---|
+| T17 | 2026-12-12 | `SongVariant` model & migration `0003_song_variants`, HLS master playlist renderer (`uploads/manifest.py`), media-bucket upload + single-transaction rendition publisher & failure persistence (`uploads/publish.py`), > 24 h abandoned upload cleanup + Celery hourly beat task (`uploads/cleanup.py`, `ObjectStorage.delete`), `POST /songs/{song_id}/retry` (artist owner/admin), `ProcessUploadTask.on_failure` exhaustion handling, full pipeline wiring (`uploads/processing.py`), updated `docs/workers.md` & `06-api-contract.md`, and 19 new unit/FFmpeg/DB/Redis tests; 357 passed, 3 skipped. |
 | T16 | 2026-12-12 | Configurable bitrate ladder capped by source bitrate/lossless codec (`uploads/ladder.py`), arg-list FFmpeg AAC fMP4 HLS transcoder (`uploads/transcode.py`) with 6 s segments, `init.mp4`, `#EXTINF` duration parsing, and `TranscodeError` handling, `Settings.transcode_aac_bitrates_kbps`, and 8 unit + real-FFmpeg tests; 343 passed, 2 skipped. |
 | T15 | 2026-12-12 | Arg-list `ffprobe` runner & audio/codec/duration/video-stream validator (`uploads/probe.py`), temp-dir processing orchestration (`uploads/processing.py`) setting `VALIDATED`/`REJECTED`, saving `probe` JSON + `duration_ms`, preserving `READY` v1 when v2 fails, wired into `uploads.process_upload`, and 15 new unit/FFmpeg/DB tests; 335 passed, 2 skipped. |
 | T14 | 2026-12-12 | Celery `default` + `transcode` queues & routing (`worker/queues.py`), `SonaraTask` logging context + `task_session` DB helper + time limits/acks_late (`worker/celery_app.py`), `uploads.process_upload` stub task with retry/backoff (`worker/tasks.py`), `CeleryProcessingQueue` (`uploads/queue.py`) + `QueueError` 503 wired via `deps.py`, `redis==6.1.0` compatibility bump for `kombu 5.7.0`, `docs/workers.md`, and 8 new unit/Redis-DB integration tests + live Celery worker smoke run; 320 passed, 2 skipped. |
@@ -26,6 +27,22 @@ Update this file at the end of every task. Never record a command as passed unle
 | T03 | 2026-12-11 | Models and migration `0001` for users, refresh_tokens, artists, albums, songs, song_artists with constraints, partial/expression indexes and FK rules; 36 new constraint tests; ADR-019. |
 | T02 | 2026-12-11 | PostgreSQL test harness (isolated `_test` database, Alembic-migrated, transactional sessions), skip/`REQUIRE_DB` policy, migration round-trip and drift tests, `make test-db` and `make db-reset`. |
 | T01 | 2026-12-09 | Monorepo scaffold, 15 context documents, AGENTS/CLAUDE/GEMINI, FastAPI skeleton with health/ready, Celery config, Alembic config, Next.js shell with tokens and placeholder pages, Docker Compose infra, Makefile, capacity model script. |
+
+## T17 — files created or modified
+- Created: `backend/alembic/versions/0003_song_variants.py`, `backend/app/modules/uploads/{manifest,publish,cleanup}.py`, `backend/tests/uploads/test_manifest_publish_cleanup.py`.
+- Modified: `backend/app/db/enums.py` (`SongVariantCodec`, `SongVariantContainer`, `SongVariantStatus`), `backend/app/core/config.py` (`abandoned_upload_ttl_hours`), `backend/app/platform/storage/{base,s3,memory}.py` (`delete`), `backend/app/modules/uploads/{models,repository,state,transcode,schemas,service,router,processing}.py`, `backend/app/modules/catalogue/{repository,service}.py`, `backend/app/worker/{queues,celery_app,tasks}.py`, `backend/tests/support/factories.py`, `backend/tests/platform/test_storage_adapters.py`, `backend/tests/uploads/{test_probe_and_processing,test_upload_state}.py`, `docs/workers.md`, `context/{06-api-contract,13-build-plan,14-progress-tracker}.md`.
+
+## T17 — commands executed and results
+| Command | Result |
+|---|---|
+| Environment check (`localhost:5433` PG 16, `localhost:6379` Redis, `.venv311` Python 3.11.18, `ffmpeg`/`ffprobe` n9.1) | Passed (`pg: (True, 'ok')`, `redis: True`, `celery: 5.4.0`, `/usr/bin/ffmpeg`, `/usr/bin/ffprobe`). |
+| `cd backend && .venv311/bin/ruff format --check .` | Passed; 127 files already formatted. |
+| `cd backend && .venv311/bin/ruff check .` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 80 source files (`strict`). |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest tests/db/test_migrations.py tests/uploads/test_manifest_publish_cleanup.py -rs` | Passed; 18 passed, 1 skipped (`storage`-marked MinIO test skipped), 1 third-party Starlette deprecation warning. |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest -rs` | Passed; `357 passed, 3 skipped` (`storage`-marked MinIO tests skipped because MinIO is not running locally), 1 third-party Starlette deprecation warning. |
+
+Runtime/environment notes: checks ran in `backend/.venv311` (Python 3.11.18) with `ffmpeg`/`ffprobe` n9.1 against PostgreSQL 16.6 (`localhost:5433`) and Redis (`localhost:6379`). All 3 `@pytest.mark.storage` tests (`test_storage_minio.py`, `test_upload_init_api.py`, and `test_minio_db_redis_full_pipeline_upload_to_ready` in `test_manifest_publish_cleanup.py`) skipped explicitly because MinIO is unreachable on `localhost:9000`.
 
 ## T16 — files created or modified
 - Created: `backend/app/modules/uploads/{ladder,transcode}.py`, `backend/tests/uploads/test_transcode_and_ladder.py`.

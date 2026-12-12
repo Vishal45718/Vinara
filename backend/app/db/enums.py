@@ -37,3 +37,20 @@ class SongAssetStatus(StrEnum):
     UPLOADED = "UPLOADED"
     VALIDATED = "VALIDATED"
     REJECTED = "REJECTED"
+
+
+class SongVariantCodec(StrEnum):
+    AAC = "aac"
+    OPUS = "opus"
+
+
+class SongVariantContainer(StrEnum):
+    HLS_FMP4 = "hls_fmp4"
+    OGG = "ogg"
+    WEBM = "webm"
+
+
+class SongVariantStatus(StrEnum):
+    PENDING = "PENDING"
+    READY = "READY"
+    FAILED = "FAILED"

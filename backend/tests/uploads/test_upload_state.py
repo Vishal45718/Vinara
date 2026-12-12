@@ -65,6 +65,14 @@ def test_every_allowed_and_disallowed_asset_transition() -> None:
         next_asset_status(SongAssetStatus.UPLOADED, AssetTransition.REJECT)
         is SongAssetStatus.REJECTED
     )
+    assert (
+        next_asset_status(SongAssetStatus.UPLOADED, AssetTransition.RETRY)
+        is SongAssetStatus.UPLOADED
+    )
+    assert (
+        next_asset_status(SongAssetStatus.REJECTED, AssetTransition.RETRY)
+        is SongAssetStatus.UPLOADED
+    )
 
     for status in SongAssetStatus:
         for trigger in AssetTransition:

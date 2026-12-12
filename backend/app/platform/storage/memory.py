@@ -117,6 +117,11 @@ class InMemoryObjectStorage:
             cache_control=cache_control,
         )
 
+    def delete(self, *, bucket: str, key: str) -> None:
+        safe_bucket = validate_bucket_name(bucket)
+        safe_key = validate_storage_key(key)
+        self._objects.pop((safe_bucket, safe_key), None)
+
     def put_bytes(
         self,
         *,
