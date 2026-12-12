@@ -3,13 +3,14 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T08 — Song metadata management.
-- **Next task (exact):** **T09 — Public catalogue read APIs.**
-- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migration `0001` creates the core tables, authentication supports JWT access tokens, rotating refresh-token families, logout, current-user reads and role dependencies, artist profiles, albums, and artist-owned song metadata management are live. Song drafts include credits, owner checks, unique track-slot enforcement, soft deletion, and domain errors mapped to the JSON error envelope. Frontend renders the shell and placeholder pages.
+- **Last completed task:** T09 — Public catalogue read APIs.
+- **Next task (exact):** **T10 — Artist catalogue dashboard APIs.**
+- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migration `0001` creates the core tables, authentication supports JWT access tokens, rotating refresh-token families, logout, current-user reads and role dependencies, artist profiles, albums, song metadata management, and public catalogue read APIs (`GET /songs/{song_id}`, `GET /artists/{artist_id}/songs`, `GET /albums/{album_id}`) are live with opaque cursor pagination and bounded O(1) query counts. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
 
 ## Completed tasks
 | Task | Date | Summary |
 |---|---|---|
+| T09 | 2026-12-12 | `app/common/pagination.py` opaque keyset cursor helper, `GET /songs/{song_id}` (READY-only publicly; owner/admin see status), `GET /artists/{artist_id}/songs` (stable cursor pagination), completed `GET /albums/{album_id}` (ordered READY tracks), O(1) batch DTO hydration avoiding N+1 queries, updated `06-api-contract.md`, and 24 new unit/DB tests; full PostgreSQL suite passes (230 tests). |
 | T08 | 2026-12-12 | Catalogue schemas/repository/service and PATCH/DELETE song metadata endpoints; draft creation service for T12 defaults the caller's artist as primary credit; ownership, album, credit, track-slot conflict, and soft-delete rules; 24 tests added; full PostgreSQL suite passes (206 tests). |
 | T07 | 2026-12-12 | Album create/read/update/delete routes, schemas and repository in the artists module; owner-only mutation, duplicate conflict mapping (including null release dates), and non-empty deletion guard; contract updated; 18 album schema/API tests added. PostgreSQL 16.6 checks passed (182 total). |
 | T06 | 2026-12-11 | `POST/GET/PATCH /artists/me` and public `GET /artists/{artist_id}`, `ArtistService`/`ArtistRepository`/schemas, deterministic collision-safe slug generation, `UserService.promote_to_artist`, updated API contract, and 45 new unit/DB tests; 164 backend tests pass. |
@@ -18,6 +19,23 @@ Update this file at the end of every task. Never record a command as passed unle
 | T03 | 2026-12-11 | Models and migration `0001` for users, refresh_tokens, artists, albums, songs, song_artists with constraints, partial/expression indexes and FK rules; 36 new constraint tests; ADR-019. |
 | T02 | 2026-12-11 | PostgreSQL test harness (isolated `_test` database, Alembic-migrated, transactional sessions), skip/`REQUIRE_DB` policy, migration round-trip and drift tests, `make test-db` and `make db-reset`. |
 | T01 | 2026-12-09 | Monorepo scaffold, 15 context documents, AGENTS/CLAUDE/GEMINI, FastAPI skeleton with health/ready, Celery config, Alembic config, Next.js shell with tokens and placeholder pages, Docker Compose infra, Makefile, capacity model script. |
+
+## T09 — files created or modified
+- Created: `backend/app/common/{__init__,pagination}.py`, `backend/tests/catalogue/{test_pagination,test_public_catalogue_api}.py`.
+- Modified: `backend/app/modules/auth/deps.py` (`get_optional_current_user`), `backend/app/modules/artists/{repository,service,schemas,router}.py` (batch `get_by_ids` / `get_public_profiles` / `get_albums_by_ids`; moved `GET /albums/{album_id}` to `catalogue` to preserve one-way `catalogue → artists`), `backend/app/modules/catalogue/{schemas,repository,service,router}.py`, `backend/app/api/router.py`, `context/{06-api-contract,13-build-plan,14-progress-tracker}.md`.
+
+## T09 — commands executed and results
+| Command | Result |
+|---|---|
+| PostgreSQL 16 reachability check at `localhost:5433` using `.venv311` | Passed; `(True, 'ok')` on Python 3.11.18. |
+| `cd backend && .venv311/bin/ruff format --check .` | Passed; 94 files already formatted. |
+| `cd backend && .venv311/bin/ruff check .` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 62 source files (`strict`). |
+| `cd backend && .venv311/bin/pytest tests/catalogue/test_pagination.py` | Passed; 12 unit tests, 1 third-party Starlette deprecation warning. |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest tests/catalogue` | Passed; 48 tests, 1 third-party Starlette deprecation warning. |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest` | Passed; 230 tests, 1 third-party Starlette deprecation warning. |
+
+Runtime/environment notes: checks ran in `backend/.venv311` (Python 3.11.18); PostgreSQL 16.6 ran on `localhost:5433` (`sonara-postgres-1`). `liked` defaults to `false` until T28 and `cover_url` remains `null` until T11+ image serving.
 
 ## T07 — files created or modified
 - Created: `backend/tests/artists/test_album_schemas.py`, `backend/tests/artists/test_albums_api.py`.
@@ -177,4 +195,4 @@ Environment note: Docker is unavailable, so PostgreSQL 16.16 was installed with 
 7. Open product questions listed at the end of `02-requirements.md` (concurrency target, lossless uploads, anonymous playback) can change `03` materially.
 
 ## Next task
-**T09 — Public catalogue read APIs.** Read `13-build-plan.md` → T09, `04`, `05`, `06`, and relevant catalogue code. Depends on T08.
+**T10 — Artist catalogue dashboard APIs.** Read `13-build-plan.md` → T10, `04`, `05`, `06`, and relevant catalogue code. Depends on T09.

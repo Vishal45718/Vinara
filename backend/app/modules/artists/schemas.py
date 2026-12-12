@@ -8,7 +8,6 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     ConfigDict,
-    Field,
     StringConstraints,
     model_validator,
 )
@@ -143,17 +142,3 @@ class AlbumOwnerRead(BaseModel):
     cover_key: str | None
     created_at: datetime
     updated_at: datetime
-
-
-class AlbumPublicRead(BaseModel):
-    """Public album metadata; songs are populated by catalogue read APIs in T09."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: UUID
-    artist_id: UUID
-    title: str
-    album_type: AlbumType
-    release_date: date | None
-    cover_url: str | None = None
-    songs: list[dict[str, object]] = Field(default_factory=list)

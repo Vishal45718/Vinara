@@ -63,16 +63,19 @@ Request `{ "refresh_token": "…" }` → 204. Revokes that token family. Repeati
 ```
 `q` 1–100 chars; only READY songs are returned.
 ### GET /trending?type=songs&window=7d&limit=20 → `{ "items": [Song…], "window": "7d", "generated_at": "…" }`
-### GET /artists/{artist_id}/songs?limit=&cursor= → paginated READY songs.
+### GET /artists/{artist_id}/songs?limit=20&cursor= → 200
+Paginated active `READY` songs where `artist_id` is credited (`{ "items": [SongPublicRead…], "next_cursor": "…" | null }`). Ordered newest first (`created_at DESC, id DESC`); `limit` 1–100. 400 `invalid_cursor` on malformed cursor; 404 `artist_not_found`.
 
 ## Content
 ### GET /songs/{song_id} → 200
 ```json
 { "id": "…", "title": "Aurora", "duration_ms": 201000, "explicit": false, "genre": "electronic",
-  "status": "READY", "artists": [{"id":"…","name":"Nova","role":"primary"}],
-  "album": {"id":"…","title":"Skyline","track_number":3}, "liked": true, "play_count": 12840 }
+  "language": "en", "release_date": "2026-01-15",
+  "artists": [{"id":"…","name":"Nova","role":"primary"}],
+  "album": {"id":"…","title":"Skyline","cover_url":null,"track_number":3},
+  "liked": false, "play_count": 12840 }
 ```
-`status` and non-READY songs are visible only to the owning artist and admins; others get 404.
+`status`, `status_reason`, and non-READY songs are visible only to the owning artist and admins (`SongOwnerDetailRead`); others get 404 `song_not_found`. Soft-deleted songs return 404 for everyone. `liked` defaults to `false` until T28; `album.cover_url` is `null` until T11+.
 ### GET /songs/{song_id}/stream?quality=auto
 Authorised playback. Response headers: `Cache-Control: private, no-store`.
 ```json
@@ -90,7 +93,8 @@ Public artist profile (hides private owner and internal storage-key fields):
   "avatar_url": null, "followers": 0, "is_followed": false, "is_verified": false }
 ```
 `avatar_url` is `null` until image serving/storage is added (T11+); `followers` and `is_followed` default to `0` / `false` until followed artists (T29). 404 `artist_not_found`.
-### GET /albums/{album_id} → album with ordered `songs` array (READY only).
+### GET /albums/{album_id} → 200
+Public album metadata with ordered active `READY` `songs` (`disc_number ASC, track_number ASC NULLS LAST`). Each song item contains `{ "id", "title", "track_number", "disc_number", "duration_ms", "explicit", "artists", "liked", "play_count" }`. 404 `album_not_found`.
 
 ### Album management (artist role)
 `POST /albums` creates an album for the caller's artist profile. Request fields: `title` (required),
@@ -101,10 +105,9 @@ cannot be null, while `release_date` and `cover_key` may be cleared. Only the ow
 update or delete an album. `DELETE /albums/{album_id}` returns 204 only when the album has no
 songs; otherwise it returns 409 `album_not_empty`. Duplicate `(artist_id, title, release_date)`
 returns 409 `album_conflict`, including duplicate undated albums (PostgreSQL `NULLS NOT DISTINCT`).
-`GET /albums/{album_id}` is public and returns public album metadata plus ordered READY songs; the
-song list is temporarily empty until catalogue reads are implemented in T09. Missing albums return
-404 `album_not_found`. Cover storage keys are only exposed in owner responses; public `cover_url`
-remains null until image serving is implemented.
+`GET /albums/{album_id}` is public and returns public album metadata plus ordered active READY songs.
+Missing albums return 404 `album_not_found`. Cover storage keys are only exposed in owner responses;
+public `cover_url` remains null until image serving is implemented.
 
 ## Artist profile and uploads
 ### POST /artists/me (Bearer access token) → 201

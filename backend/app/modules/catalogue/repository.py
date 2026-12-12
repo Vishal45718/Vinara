@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, tuple_
 from sqlalchemy.orm import Session
 
-from app.db.enums import SongArtistRole
+from app.db.enums import SongArtistRole, SongStatus
 from app.modules.catalogue.models import Song, SongArtist
 from app.modules.catalogue.schemas import SongCreditInput
 
@@ -25,6 +27,60 @@ class CatalogueRepository:
             select(SongArtist)
             .where(SongArtist.song_id == song_id)
             .order_by(SongArtist.position, SongArtist.artist_id)
+        )
+        return list(self._session.scalars(statement).all())
+
+    def get_credits_for_songs(self, song_ids: Collection[UUID]) -> dict[UUID, list[SongArtist]]:
+        """Batch-load ordered credits keyed by `song_id` to prevent N+1 queries."""
+        if not song_ids:
+            return {}
+        statement = (
+            select(SongArtist)
+            .where(SongArtist.song_id.in_(song_ids))
+            .order_by(SongArtist.song_id, SongArtist.position, SongArtist.artist_id)
+        )
+        grouped: dict[UUID, list[SongArtist]] = {song_id: [] for song_id in song_ids}
+        for credit in self._session.scalars(statement).all():
+            grouped.setdefault(credit.song_id, []).append(credit)
+        return grouped
+
+    def list_ready_songs_by_artist(
+        self,
+        artist_id: UUID,
+        *,
+        limit: int,
+        after: tuple[datetime, UUID] | None = None,
+    ) -> list[Song]:
+        """Return `limit + 1` active READY songs for an artist in keyset order."""
+        statement = (
+            select(Song)
+            .join(SongArtist, SongArtist.song_id == Song.id)
+            .where(
+                SongArtist.artist_id == artist_id,
+                Song.deleted_at.is_(None),
+                Song.status == SongStatus.READY,
+            )
+        )
+        if after is not None:
+            statement = statement.where(tuple_(Song.created_at, Song.id) < after)
+        statement = statement.order_by(Song.created_at.desc(), Song.id.desc()).limit(limit + 1)
+        return list(self._session.scalars(statement).all())
+
+    def list_ready_songs_by_album(self, album_id: UUID) -> list[Song]:
+        """Return active READY songs for an album ordered by disc and track number."""
+        statement = (
+            select(Song)
+            .where(
+                Song.album_id == album_id,
+                Song.deleted_at.is_(None),
+                Song.status == SongStatus.READY,
+            )
+            .order_by(
+                Song.disc_number.asc(),
+                Song.track_number.asc().nulls_last(),
+                Song.created_at.asc(),
+                Song.id.asc(),
+            )
         )
         return list(self._session.scalars(statement).all())
 

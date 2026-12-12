@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Collection
 from uuid import UUID
 
 from sqlalchemy import or_, select, text
@@ -14,6 +15,12 @@ class ArtistRepository:
 
     def get_by_id(self, artist_id: UUID) -> Artist | None:
         return self._session.get(Artist, artist_id)
+
+    def get_by_ids(self, artist_ids: Collection[UUID]) -> dict[UUID, Artist]:
+        if not artist_ids:
+            return {}
+        stmt = select(Artist).where(Artist.id.in_(artist_ids))
+        return {artist.id: artist for artist in self._session.scalars(stmt).all()}
 
     def get_by_owner(self, owner_user_id: UUID) -> Artist | None:
         stmt = select(Artist).where(Artist.owner_user_id == owner_user_id)
@@ -43,6 +50,12 @@ class AlbumRepository:
 
     def get_by_id(self, album_id: UUID) -> Album | None:
         return self._session.get(Album, album_id)
+
+    def get_by_ids(self, album_ids: Collection[UUID]) -> dict[UUID, Album]:
+        if not album_ids:
+            return {}
+        stmt = select(Album).where(Album.id.in_(album_ids))
+        return {album.id: album for album in self._session.scalars(stmt).all()}
 
     def add(self, album: Album) -> Album:
         self._session.add(album)

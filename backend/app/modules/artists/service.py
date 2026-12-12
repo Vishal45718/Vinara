@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Collection
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
@@ -67,6 +68,10 @@ class ArtistService:
         if artist is None:
             raise _artist_not_found()
         return artist
+
+    def get_public_profiles(self, artist_ids: Collection[UUID]) -> dict[UUID, Artist]:
+        """Batch-fetch artists by ID for cross-module DTO hydration."""
+        return self._repo.get_by_ids(artist_ids)
 
     def create_profile(self, owner_user_id: UUID, data: ArtistCreate) -> Artist:
         """Create one artist profile for `owner_user_id` and grant the `artist` role."""
@@ -165,6 +170,10 @@ class ArtistService:
         if album is None:
             raise _album_not_found()
         return album
+
+    def get_albums_by_ids(self, album_ids: Collection[UUID]) -> dict[UUID, Album]:
+        """Batch-fetch albums by ID for cross-module DTO hydration."""
+        return self._albums.get_by_ids(album_ids)
 
     def update_album(self, album_id: UUID, owner_user_id: UUID, data: AlbumUpdate) -> Album:
         album = self._owned_album(album_id, owner_user_id)

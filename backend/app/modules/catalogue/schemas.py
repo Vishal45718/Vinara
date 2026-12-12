@@ -8,7 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from app.db.enums import SongArtistRole, SongStatus
+from app.db.enums import AlbumType, SongArtistRole, SongStatus
 
 SONG_TITLE_MAX_LENGTH = 300
 SONG_GENRE_MAX_LENGTH = 100
@@ -127,3 +127,71 @@ class SongMetadataRead(BaseModel):
     deleted_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class SongArtistSummary(BaseModel):
+    """Public artist credit summary embedded in song and album read DTOs."""
+
+    id: UUID
+    name: str
+    role: SongArtistRole
+
+
+class SongAlbumSummary(BaseModel):
+    """Public album summary embedded in song read DTOs."""
+
+    id: UUID
+    title: str
+    cover_url: str | None = None
+    track_number: int | None = None
+
+
+class SongPublicRead(BaseModel):
+    """Public song representation (hides internal status and uploader fields)."""
+
+    id: UUID
+    title: str
+    duration_ms: int | None
+    explicit: bool
+    genre: str | None
+    language: str | None
+    release_date: date | None
+    artists: list[SongArtistSummary]
+    album: SongAlbumSummary | None
+    liked: bool = False
+    play_count: int
+
+
+class SongOwnerDetailRead(SongPublicRead):
+    """Owner/admin song view exposing processing status and failure reason."""
+
+    status: SongStatus
+    status_reason: str | None
+
+
+class AlbumSongRead(BaseModel):
+    """Ordered READY track entry returned inside `AlbumPublicRead`."""
+
+    id: UUID
+    title: str
+    track_number: int | None
+    disc_number: int
+    duration_ms: int | None
+    explicit: bool
+    artists: list[SongArtistSummary]
+    liked: bool = False
+    play_count: int
+
+
+class AlbumPublicRead(BaseModel):
+    """Public album metadata with ordered READY songs."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    artist_id: UUID
+    title: str
+    album_type: AlbumType
+    release_date: date | None
+    cover_url: str | None = None
+    songs: list[AlbumSongRead] = Field(default_factory=list)

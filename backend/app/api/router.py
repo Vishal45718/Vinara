@@ -8,6 +8,8 @@ from app.api import health
 from app.modules.artists.router import albums_router
 from app.modules.artists.router import router as artists_router
 from app.modules.auth.router import router as auth_router
+from app.modules.catalogue.router import albums_router as public_albums_router
+from app.modules.catalogue.router import artists_songs_router
 from app.modules.catalogue.router import router as catalogue_router
 from app.modules.users.router import router as users_router
 
@@ -23,4 +25,6 @@ api_v1_router.include_router(auth_router)
 api_v1_router.include_router(users_router)
 api_v1_router.include_router(artists_router)
 api_v1_router.include_router(albums_router)
+api_v1_router.include_router(public_albums_router)
+api_v1_router.include_router(artists_songs_router)
 api_v1_router.include_router(catalogue_router)

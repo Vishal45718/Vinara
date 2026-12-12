@@ -34,6 +34,23 @@ def get_current_user(
     return user
 
 
+def get_optional_current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    db: DbSession,
+    request: Request,
+) -> User | None:
+    """Return the authenticated active user, or None when no credentials are supplied."""
+    if credentials is None:
+        return None
+    user_id, _token_role = decode_access_token(
+        credentials.credentials, request.app.state.settings.jwt_secret_key
+    )
+    user = UserService(db).get_by_id(user_id)
+    if user is None or not user.is_active:
+        raise AuthenticationError("A valid access token is required.", code="invalid_token")
+    return user
+
+
 def require_role(*roles: UserRole) -> Callable[..., User]:
     def dependency(user: Annotated[User, Depends(get_current_user)]) -> User:
         if user.role not in roles:

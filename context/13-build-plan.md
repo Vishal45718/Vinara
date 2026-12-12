@@ -17,7 +17,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T06 | Artist profile management | 2 | [x] |
 | T07 | Album management | 2 | [x] |
 | T08 | Song metadata management | 2 | [x] |
-| T09 | Public catalogue read APIs | 2 | [ ] |
+| T09 | Public catalogue read APIs | 2 | [x] |
 | T10 | Artist catalogue dashboard APIs | 2 | [ ] |
 | T11 | Object storage adapter and bucket bootstrap | 3 | [ ] |
 | T12 | Presigned upload init | 3 | [ ] |
@@ -126,7 +126,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `ruff format --check .`; `ruff check .`; `mypy app`; `REQUIRE_DB=1 pytest` with `TEST_DATABASE_URL` on PostgreSQL 16.
 - **Acceptance:** non-owner → 403/404 per contract; second primary artist rejected; soft-deleted songs disappear from reads.
 
-### T09 — Public catalogue read APIs  [ ]
+### T09 — Public catalogue read APIs  [x]
 - **Objective:** Read endpoints for songs, artists, albums and artist songs.
 - **Files:** `B/modules/catalogue/{router,service,repository,schemas}.py`, `B/common/pagination.py`, tests.
 - **Depends on:** T08.

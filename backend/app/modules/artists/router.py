@@ -15,7 +15,6 @@ from app.db.enums import UserRole
 from app.modules.artists.schemas import (
     AlbumCreate,
     AlbumOwnerRead,
-    AlbumPublicRead,
     AlbumUpdate,
     ArtistCreate,
     ArtistOwnerRead,
@@ -79,12 +78,6 @@ def create_album(
 ) -> AlbumOwnerRead:
     album = ArtistService(db).create_album(user.id, body)
     return AlbumOwnerRead.model_validate(album)
-
-
-@albums_router.get("/{album_id}", response_model=AlbumPublicRead)
-def get_album(album_id: UUID, db: DbSession) -> AlbumPublicRead:
-    album = ArtistService(db).get_album(album_id)
-    return AlbumPublicRead.model_validate(album)
 
 
 @albums_router.patch("/{album_id}", response_model=AlbumOwnerRead)

@@ -1,21 +1,44 @@
-"""Artist-owned song metadata endpoints."""
+"""Catalogue endpoints: public song/album/artist-song reads and owner song mutations."""
 
 from __future__ import annotations
 
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api.deps import DbSession
+from app.common.pagination import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, CursorPage
 from app.db.enums import UserRole
-from app.modules.auth.deps import require_role
-from app.modules.catalogue.schemas import SongCreditRead, SongMetadataRead, SongUpdate
+from app.modules.auth.deps import get_optional_current_user, require_role
+from app.modules.catalogue.schemas import (
+    AlbumPublicRead,
+    SongCreditRead,
+    SongMetadataRead,
+    SongOwnerDetailRead,
+    SongPublicRead,
+    SongUpdate,
+)
 from app.modules.catalogue.service import CatalogueService
 from app.modules.users.models import User
 
 router = APIRouter(prefix="/songs", tags=["songs"])
+artists_songs_router = APIRouter(prefix="/artists", tags=["catalogue"])
+albums_router = APIRouter(prefix="/albums", tags=["albums"])
+
+_OPTIONAL_USER = Depends(get_optional_current_user)
 _ARTIST = Depends(require_role(UserRole.ARTIST))
 _ARTIST_OR_ADMIN = Depends(require_role(UserRole.ARTIST, UserRole.ADMIN))
+
+
+@router.get("/{song_id}", response_model=SongPublicRead | SongOwnerDetailRead)
+def get_song_detail(
+    song_id: UUID,
+    db: DbSession,
+    user: User | None = _OPTIONAL_USER,
+) -> SongPublicRead | SongOwnerDetailRead:
+    """Public for READY songs; non-READY songs and status fields are visible only to owner/admin."""
+    return CatalogueService(db).get_song_detail(song_id, user)
 
 
 @router.patch("/{song_id}", response_model=SongMetadataRead)
@@ -25,6 +48,7 @@ def update_song_metadata(
     db: DbSession,
     user: User = _ARTIST,
 ) -> SongMetadataRead:
+    """Role artist (owner only). Partially updates song metadata and artist credits."""
     service = CatalogueService(db)
     song = service.update_song(song_id, user.id, body)
     response = SongMetadataRead.model_validate(song)
@@ -38,5 +62,23 @@ def delete_song_metadata(
     db: DbSession,
     user: User = _ARTIST_OR_ADMIN,
 ) -> Response:
+    """Role artist (owner) or admin (takedown). Soft-deletes a song."""
     CatalogueService(db).soft_delete_song(song_id, user.id, user.role)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@artists_songs_router.get("/{artist_id}/songs", response_model=CursorPage[SongPublicRead])
+def list_artist_songs(
+    artist_id: UUID,
+    db: DbSession,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_LIMIT)] = DEFAULT_PAGE_LIMIT,
+    cursor: Annotated[str | None, Query()] = None,
+) -> CursorPage[SongPublicRead]:
+    """Public. Returns cursor-paginated active READY songs credited to `artist_id`."""
+    return CatalogueService(db).list_artist_songs(artist_id, limit=limit, cursor=cursor)
+
+
+@albums_router.get("/{album_id}", response_model=AlbumPublicRead)
+def get_public_album(album_id: UUID, db: DbSession) -> AlbumPublicRead:
+    """Public. Returns album metadata and ordered active READY tracks."""
+    return CatalogueService(db).get_public_album(album_id)
