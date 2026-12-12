@@ -27,7 +27,10 @@ class CatalogueService:
         owner_artist = self._artists.get_owned_by(uploader_user_id)
         if owner_artist is None:
             raise NotFoundError("Artist profile not found.", code="artist_not_found")
-        self._validate_credits(data.artists, owner_artist.id)
+        credits = data.artists or [
+            SongCreditInput(artist_id=owner_artist.id, role=SongArtistRole.PRIMARY)
+        ]
+        self._validate_credits(credits, owner_artist.id)
         self._validate_album(data.album_id, owner_artist.id)
 
         song = Song(
@@ -43,7 +46,7 @@ class CatalogueService:
         )
         try:
             with self._session.begin_nested():
-                self._repo.add_song(song, data.artists)
+                self._repo.add_song(song, credits)
         except IntegrityError as exc:
             if _constraint_name(exc) == "uq_songs_album_disc_track":
                 raise _track_conflict() from exc

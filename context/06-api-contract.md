@@ -140,9 +140,10 @@ Partially updates `name`, `bio`, or `avatar_key` (explicit `null` clears `bio`/`
 Request `{ "asset_id": "…", "sha256": "…" }` (checksum optional) → 202 `{ "song_id": "…", "status": "PROCESSING" }`. Verifies the object exists and size matches, then enqueues processing. Idempotent. 409 `upload_missing`.
 ### GET /artists/me/songs?status=&limit=&cursor= → paginated songs of all statuses with `status`, `status_reason`.
 `POST /songs` is not exposed as an HTTP endpoint: T08 provides `CatalogueService.create_draft` for
-the upload-init flow. It accepts metadata plus `artists` credits, requires exactly one `primary`
-credit, validates every credited artist, and creates the song in `UPLOADING` state. The primary
-artist must be the caller's artist profile; a selected album must belong to that artist.
+the upload-init flow. It accepts metadata plus optional `artists` credits and creates the song in
+`UPLOADING` state. If credits are omitted, the caller's artist profile is assigned as the sole
+`primary`; otherwise exactly one `primary` is required. Every credited artist is validated, the
+primary artist must be the caller's artist profile, and a selected album must belong to that artist.
 
 ### Song metadata management (artist-owned)
 `PATCH /songs/{song_id}` partially updates `title`, `album_id`, `track_number`, `disc_number`,

@@ -32,10 +32,14 @@ def test_song_create_normalizes_fields_and_requires_one_primary_credit() -> None
     assert song.artists[1].position == 1
 
 
+def test_song_create_allows_service_default_primary_credit() -> None:
+    song = SongCreate.model_validate({"title": "Upload draft"})
+    assert song.artists == []
+
+
 @pytest.mark.parametrize(
     "payload",
     [
-        {"title": "No credits", "artists": []},
         {
             "title": "No primary",
             "artists": [{"artist_id": str(uuid4()), "role": "featured"}],

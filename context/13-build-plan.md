@@ -16,7 +16,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T05 | JWT access/refresh, logout, `GET /users/me`, RBAC | 1 | [x] |
 | T06 | Artist profile management | 2 | [x] |
 | T07 | Album management | 2 | [x] |
-| T08 | Song metadata management | 2 | [ ] |
+| T08 | Song metadata management | 2 | [x] |
 | T09 | Public catalogue read APIs | 2 | [ ] |
 | T10 | Artist catalogue dashboard APIs | 2 | [ ] |
 | T11 | Object storage adapter and bucket bootstrap | 3 | [ ] |
@@ -118,12 +118,12 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `ruff format --check .`; `ruff check .`; `mypy app`; `REQUIRE_DB=1 pytest` with `TEST_DATABASE_URL` on PostgreSQL 16.
 - **Acceptance:** only the owning artist mutates; unique `(artist_id,title,release_date)` produces 409; deleting a non-empty album is refused.
 
-### T08 — Song metadata management  [ ]
+### T08 — Song metadata management  [x]
 - **Objective:** Create and edit song metadata with credits.
-- **Files:** `B/modules/catalogue/{schemas,repository,service,router}.py`, tests.
+- **Files:** `B/modules/catalogue/{schemas,repository,service,router}.py`, `B/api/router.py`, tests, `context/06`.
 - **Depends on:** T06, T07.
 - **Requirements:** service API to create draft songs (used by T12), `PATCH /songs/{song_id}`, `DELETE /songs/{song_id}` (soft delete), credits via `song_artists` (exactly one primary, featured artists must exist), track/disc validation; owner and admin rules from `05`.
-- **Verify:** `make backend-check`.
+- **Verify:** `ruff format --check .`; `ruff check .`; `mypy app`; `REQUIRE_DB=1 pytest` with `TEST_DATABASE_URL` on PostgreSQL 16.
 - **Acceptance:** non-owner → 403/404 per contract; second primary artist rejected; soft-deleted songs disappear from reads.
 
 ### T09 — Public catalogue read APIs  [ ]

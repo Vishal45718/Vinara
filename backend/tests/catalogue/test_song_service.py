@@ -62,6 +62,17 @@ def test_create_draft_and_retrieve_credits(db_session: Session) -> None:
     ]
 
 
+def test_create_draft_defaults_primary_credit_to_uploader_artist(db_session: Session) -> None:
+    owner = make_user(db_session)
+    artist = make_artist(db_session, owner)
+    song = CatalogueService(db_session).create_draft(owner.id, SongCreate(title="Upload draft"))
+
+    credits = CatalogueService(db_session).get_credits(song.id)
+    assert len(credits) == 1
+    assert credits[0].artist_id == artist.id
+    assert credits[0].role is SongArtistRole.PRIMARY
+
+
 def test_track_slot_is_unique_per_album_and_disc_and_freed_by_soft_delete(
     db_session: Session,
 ) -> None:

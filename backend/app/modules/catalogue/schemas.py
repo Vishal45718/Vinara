@@ -51,7 +51,7 @@ class SongCreate(BaseModel):
     genre: SongGenre | None = None
     language: SongLanguage | None = None
     release_date: date | None = None
-    artists: list[SongCreditInput] = Field(min_length=1, max_length=20)
+    artists: list[SongCreditInput] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def _validate_artist_credits(self) -> SongCreate:
@@ -59,7 +59,7 @@ class SongCreate(BaseModel):
         if len(artist_ids) != len(set(artist_ids)):
             raise ValueError("Each artist may appear only once in the credits.")
         primary_count = sum(credit.role is SongArtistRole.PRIMARY for credit in self.artists)
-        if primary_count != 1:
+        if self.artists and primary_count != 1:
             raise ValueError("Exactly one primary artist is required.")
         return self
 

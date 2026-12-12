@@ -3,13 +3,14 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T07 — Album management.
-- **Next task (exact):** **T08 — Song metadata management.**
-- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migration `0001` creates the core tables, authentication supports JWT access tokens, rotating refresh-token families, logout, current-user reads and role dependencies, artist profiles and artist-owned album CRUD are live. Album mutations enforce ownership, uniqueness uses the existing PostgreSQL `NULLS NOT DISTINCT` constraint, and domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
+- **Last completed task:** T08 — Song metadata management.
+- **Next task (exact):** **T09 — Public catalogue read APIs.**
+- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migration `0001` creates the core tables, authentication supports JWT access tokens, rotating refresh-token families, logout, current-user reads and role dependencies, artist profiles, albums, and artist-owned song metadata management are live. Song drafts include credits, owner checks, unique track-slot enforcement, soft deletion, and domain errors mapped to the JSON error envelope. Frontend renders the shell and placeholder pages.
 
 ## Completed tasks
 | Task | Date | Summary |
 |---|---|---|
+| T08 | 2026-12-12 | Catalogue schemas/repository/service and PATCH/DELETE song metadata endpoints; draft creation service for T12 defaults the caller's artist as primary credit; ownership, album, credit, track-slot conflict, and soft-delete rules; 24 tests added; full PostgreSQL suite passes (206 tests). |
 | T07 | 2026-12-12 | Album create/read/update/delete routes, schemas and repository in the artists module; owner-only mutation, duplicate conflict mapping (including null release dates), and non-empty deletion guard; contract updated; 18 album schema/API tests added. PostgreSQL 16.6 checks passed (182 total). |
 | T06 | 2026-12-11 | `POST/GET/PATCH /artists/me` and public `GET /artists/{artist_id}`, `ArtistService`/`ArtistRepository`/schemas, deterministic collision-safe slug generation, `UserService.promote_to_artist`, updated API contract, and 45 new unit/DB tests; 164 backend tests pass. |
 | T05 | 2026-12-11 | 15-minute HS256 JWTs, rotating 30-day hashed refresh-token families with reuse revocation, logout, `/users/me`, RBAC dependencies, startup signing-secret validation, contract/dependency docs; 119 backend tests pass. |
@@ -35,6 +36,25 @@ Update this file at the end of every task. Never record a command as passed unle
 | PostgreSQL version query at `localhost:5433` using `.venv311` | Passed; PostgreSQL 16.6 (Alpine). |
 
 Runtime note: commands ran in `backend/.venv311` (Python 3.11.18); the project environment still lacks Python 3.12. PostgreSQL was reachable during DB tests and the test harness removed its temporary `sonara_test` database after the run.
+
+## T08 — files created or modified
+- Created: `backend/app/modules/catalogue/{schemas,repository,service,router}.py`, `backend/tests/catalogue/{__init__,test_song_schemas,test_song_service,test_songs_api}.py`.
+- Modified: `backend/app/api/router.py`, `context/06-api-contract.md`, `context/13-build-plan.md`, `context/14-progress-tracker.md`.
+- No model or migration change was needed: T03 already created the song metadata columns, credit table, positive track/disc checks, and partial unique album/disc/track index.
+- `GET /songs/{song_id}` and artist song listing remain scheduled for T09 and T10; T08 service retrieval hides deleted songs and is covered directly.
+
+## T08 — commands executed and results
+| Command | Result |
+|---|---|
+| PostgreSQL version query at `localhost:5433` using `.venv311` | Passed; PostgreSQL 16.6 (Alpine). |
+| `cd backend && .venv311/bin/ruff format --check .` | Passed; 90 files already formatted. |
+| `cd backend && .venv311/bin/ruff check .` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 60 source files. |
+| `cd backend && .venv311/bin/pytest tests/catalogue/test_song_schemas.py` | Passed; 11 unit tests. |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest tests/catalogue` | Passed; 24 tests. |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest` | Passed; 206 tests, 1 third-party Starlette deprecation warning. |
+
+Runtime note: checks ran in `backend/.venv311` (Python 3.11.18); the project environment still lacks Python 3.12. The PostgreSQL test harness removed its temporary `sonara_test` database after each run.
 
 ## T06 — files created or modified
 - Created: `backend/app/modules/artists/{schemas,repository,service,router}.py`, `backend/tests/artists/{__init__,test_schemas_and_slugs,test_artists_api}.py`.
@@ -157,4 +177,4 @@ Environment note: Docker is unavailable, so PostgreSQL 16.16 was installed with 
 7. Open product questions listed at the end of `02-requirements.md` (concurrency target, lossless uploads, anonymous playback) can change `03` materially.
 
 ## Next task
-**T07 — Album management.** Read `13-build-plan.md` → T07, `05`, `06`, `08`, and relevant artists module code. Depends on T06.
+**T09 — Public catalogue read APIs.** Read `13-build-plan.md` → T09, `04`, `05`, `06`, and relevant catalogue code. Depends on T08.
