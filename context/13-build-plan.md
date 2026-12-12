@@ -228,7 +228,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** FE; unit tests for the reducer.
 - **Acceptance:** queue operations are deterministic; navigation never interrupts playback.
 
-### T21 — Playback event ingestion  [ ]
+### T21 — Playback event ingestion  [x]
 - **Objective:** `POST /playback/events` with batching and idempotency.
 - **Files:** `B/modules/analytics/{models,schemas,repository,service,router}.py`, migration (partitioned `playback_events`), `F/lib/player/events.ts`, tests.
 - **Depends on:** T05, T17 (songs), T20 for the client part.

@@ -54,3 +54,10 @@ class SongVariantStatus(StrEnum):
     PENDING = "PENDING"
     READY = "READY"
     FAILED = "FAILED"
+
+
+class PlaybackEventType(StrEnum):
+    START = "start"
+    COMPLETE = "complete"
+    SKIP = "skip"
+    STOP = "stop"

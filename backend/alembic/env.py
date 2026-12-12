@@ -32,6 +32,10 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+def _include_name(name: str | None, type_: str, parent_names: dict[str, str | None]) -> bool:
+    return not (type_ == "table" and name is not None and name.startswith("playback_events_"))
+
+
 def run_migrations_online() -> None:
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
@@ -39,7 +43,12 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            compare_type=True,
+            include_name=_include_name,
+        )
         with context.begin_transaction():
             context.run_migrations()
 
