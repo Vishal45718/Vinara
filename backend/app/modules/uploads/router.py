@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Request, status
 
-from app.api.deps import DbSession, ObjectStorageDep
+from app.api.deps import DbSession, ObjectStorageDep, ProcessingQueueDep
 from app.db.enums import UserRole
 from app.modules.auth.deps import require_role
-from app.modules.uploads.schemas import UploadInitRequest, UploadInitResponse
+from app.modules.uploads.schemas import (
+    UploadCompleteRequest,
+    UploadCompleteResponse,
+    UploadInitRequest,
+    UploadInitResponse,
+)
 from app.modules.uploads.service import UploadService
 from app.modules.users.models import User
 
@@ -25,3 +32,23 @@ def init_song_upload(
 ) -> UploadInitResponse:
     """Role artist. Creates a draft song/asset and returns a presigned S3 PUT URL."""
     return UploadService(db, storage, request.app.state.settings).init_upload(user.id, body)
+
+
+@router.post(
+    "/{song_id}/upload-complete",
+    response_model=UploadCompleteResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def complete_song_upload(
+    song_id: UUID,
+    body: UploadCompleteRequest,
+    db: DbSession,
+    storage: ObjectStorageDep,
+    queue: ProcessingQueueDep,
+    request: Request,
+    user: User = _ARTIST,
+) -> UploadCompleteResponse:
+    """Role artist (owner only). Verifies uploaded object and enqueues async processing."""
+    return UploadService(db, storage, request.app.state.settings, queue).complete_upload(
+        song_id, user.id, body
+    )

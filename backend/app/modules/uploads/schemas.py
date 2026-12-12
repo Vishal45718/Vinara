@@ -6,7 +6,14 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.db.enums import SongStatus
 from app.modules.catalogue.schemas import (
@@ -66,4 +73,29 @@ class UploadInitResponse(BaseModel):
     version: int
     asset_id: UUID
     upload: PresignedUploadInstruction
+    status: SongStatus
+
+
+class UploadCompleteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    asset_id: UUID
+    sha256: Annotated[
+        str | None,
+        StringConstraints(
+            strip_whitespace=True,
+            min_length=64,
+            max_length=64,
+            pattern=r"^[A-Fa-f0-9]{64}$",
+        ),
+    ] = None
+
+    @field_validator("sha256")
+    @classmethod
+    def _lowercase_sha256(cls, value: str | None) -> str | None:
+        return value.lower() if value is not None else None
+
+
+class UploadCompleteResponse(BaseModel):
+    song_id: UUID
     status: SongStatus

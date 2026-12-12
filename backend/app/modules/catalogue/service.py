@@ -82,6 +82,22 @@ class CatalogueService:
         self._require_owner(song, actor_user_id)
         return song
 
+    def set_upload_status(
+        self,
+        song: Song,
+        status: SongStatus,
+        *,
+        status_reason: str | None = None,
+        commit: bool = False,
+    ) -> Song:
+        """Update a song's processing status on behalf of the uploads module."""
+        song.status = status
+        song.status_reason = status_reason
+        self._repo.flush()
+        if commit:
+            self._session.commit()
+        return song
+
     def get_song(self, song_id: UUID, actor_user_id: UUID, role: UserRole) -> Song:
         """Read an active song for its owner or an administrator."""
         song = self._get_active_song(song_id)

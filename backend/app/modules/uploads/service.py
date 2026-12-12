@@ -9,16 +9,25 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.errors import ConflictError, DomainError
-from app.db.enums import SongAssetStatus
+from app.core.errors import ConflictError, DomainError, NotFoundError
+from app.db.enums import SongAssetStatus, SongStatus
 from app.modules.catalogue.schemas import SongCreate
 from app.modules.catalogue.service import CatalogueService
 from app.modules.uploads.models import SongAsset
+from app.modules.uploads.queue import ProcessingQueue
 from app.modules.uploads.repository import SongAssetRepository
 from app.modules.uploads.schemas import (
     PresignedUploadInstruction,
+    UploadCompleteRequest,
+    UploadCompleteResponse,
     UploadInitRequest,
     UploadInitResponse,
+)
+from app.modules.uploads.state import (
+    AssetTransition,
+    SongTransition,
+    next_asset_status,
+    next_song_status,
 )
 from app.platform.storage.base import ObjectStorage
 from app.platform.storage.keys import original_upload_key
@@ -57,10 +66,12 @@ class UploadService:
         session: Session,
         storage: ObjectStorage,
         settings: Settings | None = None,
+        queue: ProcessingQueue | None = None,
     ) -> None:
         self._session = session
         self._storage = storage
         self._settings = settings or get_settings()
+        self._queue = queue
         self._assets = SongAssetRepository(session)
         self._catalogue = CatalogueService(session)
 
@@ -143,6 +154,72 @@ class UploadService:
             ),
             status=song.status,
         )
+
+    def complete_upload(
+        self,
+        song_id: UUID,
+        actor_user_id: UUID,
+        data: UploadCompleteRequest,
+    ) -> UploadCompleteResponse:
+        """Verify uploaded object in storage, advance states, and enqueue processing."""
+        if self._queue is None:
+            raise RuntimeError("ProcessingQueue is required to complete an upload.")
+
+        song = self._catalogue.require_owned_song(song_id, actor_user_id)
+        asset = self._assets.get_by_id_for_song_for_update(data.asset_id, song.id)
+        if asset is None:
+            raise NotFoundError("Upload asset not found for this song.", code="asset_not_found")
+
+        if asset.status in {SongAssetStatus.UPLOADED, SongAssetStatus.VALIDATED}:
+            if data.sha256 is not None and asset.sha256 is not None and data.sha256 != asset.sha256:
+                raise ConflictError(
+                    "Provided checksum does not match the completed upload.",
+                    code="checksum_mismatch",
+                )
+            return UploadCompleteResponse(song_id=song.id, status=song.status)
+
+        next_asset = next_asset_status(asset.status, AssetTransition.UPLOAD_COMPLETE)
+        next_song = next_song_status(song.status, SongTransition.UPLOAD_COMPLETE)
+
+        info = self._storage.head(bucket=asset.bucket, key=asset.storage_key)
+        if info is None:
+            raise ConflictError(
+                "Uploaded object was not found in storage.",
+                code="upload_missing",
+            )
+        if info.size_bytes != asset.size_bytes:
+            raise ConflictError(
+                "Uploaded object size does not match the initialized upload.",
+                code="upload_size_mismatch",
+            )
+
+        previous_asset_status = asset.status
+        previous_uploaded_at = asset.uploaded_at
+        previous_sha256 = asset.sha256
+        previous_song_status = song.status
+        previous_status_reason = song.status_reason
+
+        asset.status = next_asset
+        asset.uploaded_at = datetime.now(UTC)
+        if data.sha256 is not None:
+            asset.sha256 = data.sha256
+        next_reason = None if next_song is SongStatus.PROCESSING else song.status_reason
+        self._catalogue.set_upload_status(song, next_song, status_reason=next_reason, commit=False)
+        self._session.commit()
+
+        try:
+            self._queue.enqueue_process_upload(asset.id)
+        except Exception:
+            asset.status = previous_asset_status
+            asset.uploaded_at = previous_uploaded_at
+            asset.sha256 = previous_sha256
+            self._catalogue.set_upload_status(
+                song, previous_song_status, status_reason=previous_status_reason, commit=False
+            )
+            self._session.commit()
+            raise
+
+        return UploadCompleteResponse(song_id=song.id, status=song.status)
 
 
 def _constraint_name(exc: IntegrityError) -> str | None:

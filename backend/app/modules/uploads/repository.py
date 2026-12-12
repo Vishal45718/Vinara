@@ -17,6 +17,14 @@ class SongAssetRepository:
     def get_by_id(self, asset_id: UUID) -> SongAsset | None:
         return self._session.get(SongAsset, asset_id)
 
+    def get_by_id_for_song_for_update(self, asset_id: UUID, song_id: UUID) -> SongAsset | None:
+        stmt = (
+            select(SongAsset)
+            .where(SongAsset.id == asset_id, SongAsset.song_id == song_id)
+            .with_for_update()
+        )
+        return self._session.scalars(stmt).first()
+
     def get_max_version(self, song_id: UUID) -> int:
         stmt = select(func.coalesce(func.max(SongAsset.version), 0)).where(
             SongAsset.song_id == song_id

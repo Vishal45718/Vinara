@@ -21,7 +21,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T10 | Artist catalogue dashboard APIs | 2 | [x] |
 | T11 | Object storage adapter and bucket bootstrap | 3 | [x] |
 | T12 | Presigned upload init | 3 | [x] |
-| T13 | Upload completion and processing state machine | 3 | [ ] |
+| T13 | Upload completion and processing state machine | 3 | [x] |
 | T14 | Celery worker foundation | 3 | [ ] |
 | T15 | Audio probing and validation task | 3 | [ ] |
 | T16 | FFmpeg AAC renditions as HLS (fMP4) | 3 | [ ] |
@@ -161,7 +161,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check && pytest -m "db or storage"`.
 - **Acceptance:** returns a working presigned URL (integration test uploads a generated file); oversize/unsupported rejected; non-artist → 403; asset row `PENDING_UPLOAD`, song `UPLOADING`.
 
-### T13 — Upload completion and processing state machine  [ ]
+### T13 — Upload completion and processing state machine  [x]
 - **Objective:** `POST /songs/{id}/upload-complete` and transition rules.
 - **Files:** `B/modules/uploads/{service,router,state}.py`, tests.
 - **Depends on:** T12. (Enqueueing goes through an injectable `ProcessingQueue` interface with a fake here; T14 supplies the Celery implementation.)

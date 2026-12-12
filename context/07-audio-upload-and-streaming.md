@@ -33,8 +33,8 @@ Rules: transitions happen only in `UploadService`; each transition is a single t
 
 ## Upload flow
 1. `POST /songs/upload-init` (role artist): validate metadata, size and content type; create (or reuse) the draft `songs` row, create `song_assets` (`PENDING_UPLOAD`, next `version`), generate the key `originals/{song_id}/v{version}/source.{ext}`; presign a `PUT` to the **originals** bucket (TTL 15 min) that signs `Content-Type` and `Content-Length`; return it.
-2. The browser PUTs the file straight to storage (progress via XHR/fetch streams). Larger files use multipart; the threshold and flow are specified in T12.
-3. `POST /songs/{song_id}/upload-complete`: `HEAD` the object; require existence and matching size; mark asset `UPLOADED`; set song `PROCESSING`; enqueue `process_upload(asset_id)` on the `transcode` queue. Idempotent on repeat calls.
+2. The browser PUTs the file straight to storage (progress via XHR/fetch streams). All uploads up to 200 MiB use a single presigned `PUT` (below S3/MinIO's 5 GiB single-PUT limit).
+3. `POST /songs/{song_id}/upload-complete`: `HEAD` the object; require existence (`409 upload_missing`) and matching size (`409 upload_size_mismatch`); mark asset `UPLOADED`; transition song `UPLOADING → PROCESSING` (or keep `READY` when completing a re-uploaded version); enqueue `process_upload(asset_id)` via `ProcessingQueue`. Idempotent on repeat calls (does not enqueue twice).
 4. Abandoned uploads (no completion after 24 h) are cleaned by a periodic task (T17).
 
 ## Worker pipeline (`process_upload(asset_id)`, idempotent)

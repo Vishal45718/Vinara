@@ -3,13 +3,14 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T12 — Presigned upload init.
-- **Next task (exact):** **T13 — Upload completion and processing state machine.**
-- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migrations `0001`–`0002` create the core tables plus `song_assets` and `songs.active_asset_id`, authentication, artist profiles, albums, song metadata management, public/dashboard catalogue APIs, object storage adapters, and `POST /api/v1/songs/upload-init` are live. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
+- **Last completed task:** T13 — Upload completion and processing state machine.
+- **Next task (exact):** **T14 — Celery worker foundation.**
+- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migrations `0001`–`0002` create the core tables plus `song_assets` and `songs.active_asset_id`, authentication, artist profiles, albums, song metadata management, public/dashboard catalogue APIs, object storage adapters, and presigned upload init + completion (`POST /songs/upload-init`, `POST /songs/{song_id}/upload-complete`) with table-driven state transitions and `ProcessingQueue` injection are live. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
 
 ## Completed tasks
 | Task | Date | Summary |
 |---|---|---|
+| T13 | 2026-12-12 | Table-driven song/asset state machine (`uploads/state.py`), `ProcessingQueue` Protocol + `InMemoryProcessingQueue` (`uploads/queue.py`), `POST /songs/{song_id}/upload-complete` (HEAD object & size checks, idempotent repeat without double-enqueue, checksum mismatch guard, ownership/RBAC, queue-failure recovery), updated `06` & `07`, and 10 new unit/DB tests; 312 passed, 2 skipped. |
 | T12 | 2026-12-12 | `SongAsset` model + migration `0002` (`song_assets` and `songs.active_asset_id`), `POST /songs/upload-init` (role `artist`, 200 MiB size & audio MIME validation, atomic draft/version creation + presigned PUT with signed `Content-Type`/`Content-Length`, re-upload `version = max + 1` preserving READY songs), multipart threshold documented, and 32 new unit/DB tests (+1 MinIO integration test skipped without MinIO); 302 passed, 2 skipped. |
 | T11 | 2026-12-12 | `S3ObjectStorage` (SigV4, path-style, `S3_PUBLIC_ENDPOINT_URL` presigning with signed `Content-Type`/`Content-Length`, error mapping), `InMemoryObjectStorage`, pure key builders with traversal validation, `ensure_private_buckets`, `get_object_storage` DI, `boto3==1.44.23`, hardened `infra/minio-init.sh`, `docs/storage.md`, 35 unit tests + `storage`-marked MinIO integration suite (skipped: Docker Hub `minio/minio` pull denied); 270 backend tests pass. |
 | T10 | 2026-12-12 | `GET /artists/me/songs` (all active own statuses with `status`/`album_id` filters and keyset pagination) and `GET /artists/me/albums` (own album listing with keyset pagination), route ordering before `/artists/{artist_id}*`, updated `06-api-contract.md`, and 5 new dashboard unit/DB tests; full PostgreSQL suite passes (235 tests). |
@@ -22,6 +23,23 @@ Update this file at the end of every task. Never record a command as passed unle
 | T03 | 2026-12-11 | Models and migration `0001` for users, refresh_tokens, artists, albums, songs, song_artists with constraints, partial/expression indexes and FK rules; 36 new constraint tests; ADR-019. |
 | T02 | 2026-12-11 | PostgreSQL test harness (isolated `_test` database, Alembic-migrated, transactional sessions), skip/`REQUIRE_DB` policy, migration round-trip and drift tests, `make test-db` and `make db-reset`. |
 | T01 | 2026-12-09 | Monorepo scaffold, 15 context documents, AGENTS/CLAUDE/GEMINI, FastAPI skeleton with health/ready, Celery config, Alembic config, Next.js shell with tokens and placeholder pages, Docker Compose infra, Makefile, capacity model script. |
+
+## T13 — files created or modified
+- Created: `backend/app/modules/uploads/{state,queue}.py`, `backend/tests/uploads/{test_upload_state,test_upload_complete_api}.py`.
+- Modified: `backend/app/api/deps.py` (`get_processing_queue`, `ProcessingQueueDep`), `backend/app/modules/catalogue/service.py` (`set_upload_status`), `backend/app/modules/uploads/{schemas,repository,service,router}.py`, `context/{06-api-contract,07-audio-upload-and-streaming,13-build-plan,14-progress-tracker}.md`.
+
+## T13 — commands executed and results
+| Command | Result |
+|---|---|
+| PostgreSQL 16 reachability check at `localhost:5433` using `.venv311` | Passed; `(True, 'ok')` on Python 3.11.18. |
+| `cd backend && .venv311/bin/ruff format --check .` | Passed; 114 files already formatted. |
+| `cd backend && .venv311/bin/ruff check .` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 72 source files (`strict`). |
+| `cd backend && .venv311/bin/pytest tests/uploads/test_upload_state.py` | Passed; 4 unit tests. |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest tests/uploads/test_upload_complete_api.py` | Passed; 6 PostgreSQL-backed API tests. |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest -rs` | `312 passed, 2 skipped` (`storage`-marked MinIO tests skipped), 1 third-party Starlette deprecation warning. |
+
+Runtime/environment notes: checks ran in `backend/.venv311` (Python 3.11.18) against PostgreSQL 16.6 (`sonara-postgres-1` on `localhost:5433`). `ProcessingQueue` defaults to `InMemoryProcessingQueue` until T14 wires the Celery implementation.
 
 ## T12 — files created or modified
 - Created: `backend/app/modules/uploads/{models,schemas,repository,service,router}.py`, `backend/alembic/versions/0002_song_assets.py`, `backend/tests/uploads/{__init__,test_upload_init_schemas,test_upload_init_api}.py`.
@@ -253,4 +271,4 @@ Environment note: Docker is unavailable, so PostgreSQL 16.16 was installed with 
 7. Open product questions listed at the end of `02-requirements.md` (concurrency target, lossless uploads, anonymous playback) can change `03` materially.
 
 ## Next task
-**T13 — Upload completion and processing state machine.** Read `13-build-plan.md` → T13, `05`, `06`, `07`, and `uploads/*`. Depends on T12.
+**T14 — Celery worker foundation.** Read `13-build-plan.md` → T14, `04`, `07`, `09`, and `app/worker/*`. Depends on T13.
