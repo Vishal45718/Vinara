@@ -94,6 +94,10 @@ def test_sonara_task_binds_and_clears_logging_context_and_runs_stub(
     monkeypatch.setattr(
         "app.worker.tasks.task_session", lambda: task_session(lambda: _FakeSession())
     )  # type: ignore[arg-type,return-value]
+    monkeypatch.setattr(
+        "app.worker.tasks.process_uploaded_asset",
+        lambda _session, _storage, parsed_id: {"asset_id": str(parsed_id), "status": "stub_ok"},
+    )
     asset_id = str(uuid4())
 
     assert get_task_log_context() is None

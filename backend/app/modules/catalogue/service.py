@@ -82,6 +82,19 @@ class CatalogueService:
         self._require_owner(song, actor_user_id)
         return song
 
+    def get_song_for_processing(self, song_id: UUID) -> Song | None:
+        """Public inter-module helper for worker tasks (returns active song or None)."""
+        return self._repo.get_active_song(song_id)
+
+    def set_duration_ms(self, song: Song, duration_ms: int, *, commit: bool = False) -> Song:
+        """Update song duration after audio probe validation (preserves READY v1 if v2 probes)."""
+        if song.status is SongStatus.PROCESSING:
+            song.duration_ms = duration_ms
+            self._repo.flush()
+            if commit:
+                self._session.commit()
+        return song
+
     def set_upload_status(
         self,
         song: Song,

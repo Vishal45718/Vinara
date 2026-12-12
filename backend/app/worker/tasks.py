@@ -5,7 +5,10 @@ from __future__ import annotations
 import logging
 from uuid import UUID
 
+from app.core.config import get_settings
 from app.core.errors import StorageError
+from app.modules.uploads.processing import process_uploaded_asset
+from app.platform.storage.s3 import S3ObjectStorage
 from app.worker.celery_app import (
     DEFAULT_SOFT_TIME_LIMIT_SECONDS,
     DEFAULT_TIME_LIMIT_SECONDS,
@@ -41,8 +44,8 @@ def ping() -> str:
     time_limit=DEFAULT_TIME_LIMIT_SECONDS,
 )
 def process_upload(asset_id: str) -> dict[str, str]:
-    """Stub upload-processing task wired end-to-end in T14 (ffprobe/FFmpeg added in T15-T17)."""
+    """Download uploaded original, run ffprobe validation, and persist asset/song state."""
     parsed_asset_id = UUID(asset_id)
-    with task_session():
-        logger.info("uploads.process_upload stub executed asset_id=%s", parsed_asset_id)
-    return {"asset_id": str(parsed_asset_id), "status": "stub_ok"}
+    storage = S3ObjectStorage.from_settings(get_settings())
+    with task_session() as session:
+        return process_uploaded_asset(session, storage, parsed_asset_id)
