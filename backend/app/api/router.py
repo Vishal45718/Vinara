@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api import health
+from app.modules.analytics.router import artists_analytics_router
 from app.modules.analytics.router import router as analytics_router
 from app.modules.artists.router import albums_router
 from app.modules.artists.router import router as artists_router
@@ -34,3 +35,4 @@ api_v1_router.include_router(streaming_router)
 api_v1_router.include_router(uploads_router)
 api_v1_router.include_router(catalogue_router)
 api_v1_router.include_router(analytics_router)
+api_v1_router.include_router(artists_analytics_router)

@@ -236,7 +236,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check && pytest -m db`.
 - **Acceptance:** duplicates are reported not inserted; invalid items rejected without failing the batch; ingest does not block stream authorisation (separate router and tests).
 
-### T22 — Play rollups and artist royalty analytics  [ ]
+### T22 — Play rollups and artist royalty analytics  [x]
 - **Objective:** Daily rollups and artist analytics API.
 - **Files:** `B/modules/analytics/{rollups,tasks,router}.py`, migration for rollup tables, tests.
 - **Depends on:** T21.

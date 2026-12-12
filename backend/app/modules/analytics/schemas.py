@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -40,3 +40,24 @@ class PlaybackEventsResponse(BaseModel):
     accepted: int
     duplicates: int
     rejected: list[RejectedEventOut] = Field(default_factory=list)
+
+
+class DailyPlayPoint(BaseModel):
+    day: date
+    valid_plays: int
+
+
+class TopSongPlayItem(BaseModel):
+    song_id: uuid.UUID
+    title: str
+    valid_plays: int
+    unique_listeners: int
+
+
+class ArtistAnalyticsResponse(BaseModel):
+    artist_id: uuid.UUID
+    from_day: date
+    to_day: date
+    total_valid_plays: int
+    daily: list[DailyPlayPoint]
+    top_songs: list[TopSongPlayItem]

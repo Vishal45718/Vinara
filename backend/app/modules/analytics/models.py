@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Identity,
@@ -71,3 +72,42 @@ class PlaybackEvent(Base):
         nullable=True,
         server_default=text("NULL"),
     )
+
+
+class SongPlayDaily(Base):
+    """Daily aggregated valid plays (>= 30s) per song."""
+
+    __tablename__ = "song_play_daily"
+    __table_args__ = (
+        PrimaryKeyConstraint("song_id", "day", name="pk_song_play_daily"),
+        Index("ix_song_play_daily_day", "day"),
+    )
+
+    song_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("songs.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    valid_plays: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
+    unique_listeners: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, server_default=text("0")
+    )
+
+
+class ArtistPlayDaily(Base):
+    """Daily aggregated valid plays (>= 30s) per artist."""
+
+    __tablename__ = "artist_play_daily"
+    __table_args__ = (
+        PrimaryKeyConstraint("artist_id", "day", name="pk_artist_play_daily"),
+        Index("ix_artist_play_daily_day", "day"),
+    )
+
+    artist_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("artists.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    valid_plays: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
