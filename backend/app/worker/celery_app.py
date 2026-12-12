@@ -36,12 +36,12 @@ class SonaraTask(Task):  # type: ignore[misc]
     abstract = True
     _ctx_token: Token[dict[str, str] | None] | None = None
 
-    def before_start(
-        self, task_id: str, args: tuple[Any, ...], kwargs: dict[str, Any]
-    ) -> None:
+    def before_start(self, task_id: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> None:
         del args, kwargs
         self._ctx_token = _task_log_context.set({"task_id": task_id, "task_name": self.name})
-        logger.info("task.start name=%s task_id=%s retries=%s", self.name, task_id, self.request.retries)
+        logger.info(
+            "task.start name=%s task_id=%s retries=%s", self.name, task_id, self.request.retries
+        )
 
     def after_return(
         self,
@@ -59,7 +59,12 @@ class SonaraTask(Task):  # type: ignore[misc]
             self._ctx_token = None
 
     def on_retry(
-        self, exc: Exception, task_id: str, args: tuple[Any, ...], kwargs: dict[str, Any], einfo: Any
+        self,
+        exc: Exception,
+        task_id: str,
+        args: tuple[Any, ...],
+        kwargs: dict[str, Any],
+        einfo: Any,
     ) -> None:
         del args, kwargs, einfo
         logger.warning(
@@ -71,7 +76,12 @@ class SonaraTask(Task):  # type: ignore[misc]
         )
 
     def on_failure(
-        self, exc: Exception, task_id: str, args: tuple[Any, ...], kwargs: dict[str, Any], einfo: Any
+        self,
+        exc: Exception,
+        task_id: str,
+        args: tuple[Any, ...],
+        kwargs: dict[str, Any],
+        einfo: Any,
     ) -> None:
         del args, kwargs, einfo
         logger.error("task.failure name=%s task_id=%s error=%s", self.name, task_id, exc)
@@ -119,6 +129,8 @@ celery_app.conf.update(
 )
 
 
-@worker_process_init.connect
 def _configure_worker_logging(**_kwargs: Any) -> None:
     configure_logging(get_settings())
+
+
+worker_process_init.connect(_configure_worker_logging)

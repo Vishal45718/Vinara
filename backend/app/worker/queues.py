@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from kombu import Queue
+from kombu.entity import Queue
 
 QUEUE_DEFAULT = "default"
 QUEUE_TRANSCODE = "transcode"
@@ -11,8 +11,8 @@ SYSTEM_PING_TASK_NAME = "system.ping"
 PROCESS_UPLOAD_TASK_NAME = "uploads.process_upload"
 
 TASK_QUEUES: tuple[Queue, ...] = (
-    Queue(QUEUE_DEFAULT),
-    Queue(QUEUE_TRANSCODE),
+    Queue(QUEUE_DEFAULT),  # type: ignore[no-untyped-call]
+    Queue(QUEUE_TRANSCODE),  # type: ignore[no-untyped-call]
 )
 
 TASK_ROUTES: dict[str, dict[str, str]] = {

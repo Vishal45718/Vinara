@@ -91,7 +91,9 @@ def test_sonara_task_binds_and_clears_logging_context_and_runs_stub(
         def close(self) -> None:
             pass
 
-    monkeypatch.setattr("app.worker.tasks.task_session", lambda: task_session(lambda: _FakeSession()))  # type: ignore[arg-type,return-value]
+    monkeypatch.setattr(
+        "app.worker.tasks.task_session", lambda: task_session(lambda: _FakeSession())
+    )  # type: ignore[arg-type,return-value]
     caplog.set_level(logging.INFO)
     asset_id = str(uuid4())
 
@@ -193,7 +195,10 @@ def test_upload_complete_enqueues_on_redis_transcode_queue_and_task_executes(
         )
         assert reg.status_code == 201
         headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
-        assert db_client.post(ARTISTS_ME, headers=headers, json={"name": "Worker Artist"}).status_code == 201
+        assert (
+            db_client.post(ARTISTS_ME, headers=headers, json={"name": "Worker Artist"}).status_code
+            == 201
+        )
 
         payload = b"ID3-redis-queue-test"
         init_resp = db_client.post(
