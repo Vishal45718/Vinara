@@ -3,19 +3,38 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T06 — Artist profile management.
-- **Next task (exact):** **T07 — Album management.**
-- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migration `0001` creates the core tables, authentication supports JWT access tokens, rotating refresh-token families, logout, current-user reads and role dependencies, and artist profiles (`POST/GET/PATCH /artists/me`, `GET /artists/{artist_id}`) are live with deterministic slug generation and owner/public field separation. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
+- **Last completed task:** T07 — Album management.
+- **Next task (exact):** **T08 — Song metadata management.**
+- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migration `0001` creates the core tables, authentication supports JWT access tokens, rotating refresh-token families, logout, current-user reads and role dependencies, artist profiles and artist-owned album CRUD are live. Album mutations enforce ownership, uniqueness uses the existing PostgreSQL `NULLS NOT DISTINCT` constraint, and domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
 
 ## Completed tasks
 | Task | Date | Summary |
 |---|---|---|
+| T07 | 2026-12-12 | Album create/read/update/delete routes, schemas and repository in the artists module; owner-only mutation, duplicate conflict mapping (including null release dates), and non-empty deletion guard; contract updated; 18 album schema/API tests added. PostgreSQL 16.6 checks passed (182 total). |
 | T06 | 2026-12-11 | `POST/GET/PATCH /artists/me` and public `GET /artists/{artist_id}`, `ArtistService`/`ArtistRepository`/schemas, deterministic collision-safe slug generation, `UserService.promote_to_artist`, updated API contract, and 45 new unit/DB tests; 164 backend tests pass. |
 | T05 | 2026-12-11 | 15-minute HS256 JWTs, rotating 30-day hashed refresh-token families with reuse revocation, logout, `/users/me`, RBAC dependencies, startup signing-secret validation, contract/dependency docs; 119 backend tests pass. |
 | T04 | 2026-12-11 | argon2id hashing, register/login endpoints, users repository/service, domain errors and envelope handler, common-password deny-list; 48 new tests verified with mutation checks; ADR-020. |
 | T03 | 2026-12-11 | Models and migration `0001` for users, refresh_tokens, artists, albums, songs, song_artists with constraints, partial/expression indexes and FK rules; 36 new constraint tests; ADR-019. |
 | T02 | 2026-12-11 | PostgreSQL test harness (isolated `_test` database, Alembic-migrated, transactional sessions), skip/`REQUIRE_DB` policy, migration round-trip and drift tests, `make test-db` and `make db-reset`. |
 | T01 | 2026-12-09 | Monorepo scaffold, 15 context documents, AGENTS/CLAUDE/GEMINI, FastAPI skeleton with health/ready, Celery config, Alembic config, Next.js shell with tokens and placeholder pages, Docker Compose infra, Makefile, capacity model script. |
+
+## T07 — files created or modified
+- Created: `backend/tests/artists/test_album_schemas.py`, `backend/tests/artists/test_albums_api.py`.
+- Modified: `backend/app/api/router.py`, `backend/app/modules/artists/{repository,router,schemas,service}.py`, `context/06-api-contract.md`, `context/13-build-plan.md`, `context/14-progress-tracker.md`.
+- No model or migration change was needed: T03 already defines the PostgreSQL unique constraint on `(artist_id, title, release_date)` with `NULLS NOT DISTINCT`.
+- `GET /albums/{album_id}` returns public metadata and a temporary empty song list; T09 will supply ordered READY songs. Public cover URLs remain null until image serving is implemented.
+
+## T07 — commands executed and results
+| Command | Result |
+|---|---|
+| `cd backend && .venv311/bin/ruff format --check .` | Passed; 82 files already formatted. |
+| `cd backend && .venv311/bin/ruff check .` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 56 source files. |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest tests/artists/test_albums_api.py` | Passed; all 8 PostgreSQL-backed album API tests. |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest` | Passed; 182 tests, 1 third-party Starlette deprecation warning. |
+| PostgreSQL version query at `localhost:5433` using `.venv311` | Passed; PostgreSQL 16.6 (Alpine). |
+
+Runtime note: commands ran in `backend/.venv311` (Python 3.11.18); the project environment still lacks Python 3.12. PostgreSQL was reachable during DB tests and the test harness removed its temporary `sonara_test` database after the run.
 
 ## T06 — files created or modified
 - Created: `backend/app/modules/artists/{schemas,repository,service,router}.py`, `backend/tests/artists/{__init__,test_schemas_and_slugs,test_artists_api}.py`.

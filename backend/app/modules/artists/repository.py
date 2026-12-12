@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
 
-from app.modules.artists.models import Artist
+from app.modules.artists.models import Album, Artist
 
 
 class ArtistRepository:
@@ -32,4 +32,32 @@ class ArtistRepository:
         return artist
 
     def flush(self) -> None:
+        self._session.flush()
+
+
+class AlbumRepository:
+    """Persistence operations for artist-owned albums."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get_by_id(self, album_id: UUID) -> Album | None:
+        return self._session.get(Album, album_id)
+
+    def add(self, album: Album) -> Album:
+        self._session.add(album)
+        self._session.flush()
+        return album
+
+    def has_songs(self, album_id: UUID) -> bool:
+        # Songs belong to catalogue; use a narrow existence check without importing its model.
+        return bool(
+            self._session.scalar(
+                text("SELECT EXISTS (SELECT 1 FROM songs WHERE album_id = :album_id)"),
+                {"album_id": album_id},
+            )
+        )
+
+    def delete(self, album: Album) -> None:
+        self._session.delete(album)
         self._session.flush()

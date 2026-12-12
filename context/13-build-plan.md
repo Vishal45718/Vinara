@@ -15,7 +15,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T04 | Password hashing, register and login | 1 | [x] |
 | T05 | JWT access/refresh, logout, `GET /users/me`, RBAC | 1 | [x] |
 | T06 | Artist profile management | 2 | [x] |
-| T07 | Album management | 2 | [ ] |
+| T07 | Album management | 2 | [x] |
 | T08 | Song metadata management | 2 | [ ] |
 | T09 | Public catalogue read APIs | 2 | [ ] |
 | T10 | Artist catalogue dashboard APIs | 2 | [ ] |
@@ -110,12 +110,12 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check`.
 - **Acceptance:** duplicate profile → 409; non-owner cannot edit; slug collisions resolved deterministically; public GET hides private fields.
 
-### T07 — Album management  [ ]
+### T07 — Album management  [x]
 - **Objective:** Artists manage albums; public album reads for READY content.
-- **Files:** `B/modules/artists/{models?,schemas,repository,service,router}.py` (albums live with artists), tests.
+- **Files:** `B/modules/artists/{schemas,repository,service,router}.py` (albums live with artists), `B/api/router.py`, tests, `context/06`.
 - **Depends on:** T06.
 - **Requirements:** `POST /albums`, `PATCH /albums/{id}`, `DELETE /albums/{id}` (only when it has no songs), `GET /albums/{id}` (ordered songs list stubbed until T09); ownership enforced.
-- **Verify:** `make backend-check`.
+- **Verify:** `ruff format --check .`; `ruff check .`; `mypy app`; `REQUIRE_DB=1 pytest` with `TEST_DATABASE_URL` on PostgreSQL 16.
 - **Acceptance:** only the owning artist mutates; unique `(artist_id,title,release_date)` produces 409; deleting a non-empty album is refused.
 
 ### T08 — Song metadata management  [ ]

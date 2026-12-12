@@ -92,6 +92,20 @@ Public artist profile (hides private owner and internal storage-key fields):
 `avatar_url` is `null` until image serving/storage is added (T11+); `followers` and `is_followed` default to `0` / `false` until followed artists (T29). 404 `artist_not_found`.
 ### GET /albums/{album_id} → album with ordered `songs` array (READY only).
 
+### Album management (artist role)
+`POST /albums` creates an album for the caller's artist profile. Request fields: `title` (required),
+`album_type` (`album|single|ep|compilation`, default `album`), and optional nullable `release_date`
+and `cover_key`. Returns 201 with the owner's album fields (`id`, `artist_id`, metadata and
+timestamps). `PATCH /albums/{album_id}` partially updates those fields; `title` and `album_type`
+cannot be null, while `release_date` and `cover_key` may be cleared. Only the owning artist may
+update or delete an album. `DELETE /albums/{album_id}` returns 204 only when the album has no
+songs; otherwise it returns 409 `album_not_empty`. Duplicate `(artist_id, title, release_date)`
+returns 409 `album_conflict`, including duplicate undated albums (PostgreSQL `NULLS NOT DISTINCT`).
+`GET /albums/{album_id}` is public and returns public album metadata plus ordered READY songs; the
+song list is temporarily empty until catalogue reads are implemented in T09. Missing albums return
+404 `album_not_found`. Cover storage keys are only exposed in owner responses; public `cover_url`
+remains null until image serving is implemented.
+
 ## Artist profile and uploads
 ### POST /artists/me (Bearer access token) → 201
 Creates the caller's artist profile (one per user) and promotes a `listener` account to `artist` (preserving `admin`).
@@ -125,7 +139,26 @@ Partially updates `name`, `bio`, or `avatar_key` (explicit `null` clears `bio`/`
 ### POST /songs/{song_id}/upload-complete
 Request `{ "asset_id": "…", "sha256": "…" }` (checksum optional) → 202 `{ "song_id": "…", "status": "PROCESSING" }`. Verifies the object exists and size matches, then enqueues processing. Idempotent. 409 `upload_missing`.
 ### GET /artists/me/songs?status=&limit=&cursor= → paginated songs of all statuses with `status`, `status_reason`.
-Also: `POST/PATCH/DELETE /albums`, `PATCH/DELETE /songs/{song_id}` (artist-owned metadata); specified in detail in tasks T07–T08.
+`POST /songs` is not exposed as an HTTP endpoint: T08 provides `CatalogueService.create_draft` for
+the upload-init flow. It accepts metadata plus `artists` credits, requires exactly one `primary`
+credit, validates every credited artist, and creates the song in `UPLOADING` state. The primary
+artist must be the caller's artist profile; a selected album must belong to that artist.
+
+### Song metadata management (artist-owned)
+`PATCH /songs/{song_id}` partially updates `title`, `album_id`, `track_number`, `disc_number`,
+`explicit`, `genre`, `language`, `release_date`, or the complete `artists` credit list. `title`,
+`disc_number`, and `explicit` cannot be null; nullable metadata may be cleared. Track and disc
+numbers are positive small integers. An album track slot `(album_id, disc_number, track_number)`
+must be unique among non-deleted songs; conflicts return 409 `track_conflict`. Credit replacement
+requires exactly one `primary`, no artist may occur twice, and every credited artist must exist.
+The primary credit and uploader must both belong to the authenticated artist. The response contains
+owner metadata and artist IDs/roles/positions.
+
+`DELETE /songs/{song_id}` returns 204 and sets `deleted_at`; the row, assets, and credits remain for
+retention. The owning artist may delete the song, and an admin may use this operation for takedown.
+Deleted songs are absent from active-song service reads and their track slots become available.
+Non-owner metadata changes return 403; hidden or missing song reads return 404 `song_not_found`.
+Public `GET /songs/{song_id}` is implemented in T09, and artist song listing is implemented in T10.
 
 ## Playlists
 `POST /playlists` `{name, description?, visibility?}` → 201 playlist. `GET /playlists` → own playlists (paginated). `GET /playlists/{id}` → playlist + ordered songs. `PUT /playlists/{id}` replaces `name, description, visibility`. `DELETE /playlists/{id}` → 204. `POST /playlists/{id}/songs` `{ "song_id": "…", "position": null }` → 201 (409 `already_in_playlist`). `DELETE /playlists/{id}/songs/{song_id}` → 204. `PATCH /playlists/{id}/songs/{song_id}` `{ "position": 2 }` → 200.

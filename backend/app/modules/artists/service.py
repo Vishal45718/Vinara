@@ -10,9 +10,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError, PermissionDeniedError
-from app.modules.artists.models import Artist
-from app.modules.artists.repository import ArtistRepository
-from app.modules.artists.schemas import ArtistCreate, ArtistUpdate
+from app.modules.artists.models import Album, Artist
+from app.modules.artists.repository import AlbumRepository, ArtistRepository
+from app.modules.artists.schemas import AlbumCreate, AlbumUpdate, ArtistCreate, ArtistUpdate
 from app.modules.users.service import UserService
 
 SLUG_MAX_LENGTH = 100
@@ -50,6 +50,7 @@ class ArtistService:
         self._session = session
         self._repo = ArtistRepository(session)
         self._users = UserService(session)
+        self._albums = AlbumRepository(session)
 
     def get_owned_by(self, owner_user_id: UUID) -> Artist | None:
         """Public inter-module lookup: return the artist owned by `owner_user_id`, if any."""
@@ -138,6 +139,64 @@ class ArtistService:
             self._session.refresh(artist)
         return artist
 
+    def create_album(self, owner_user_id: UUID, data: AlbumCreate) -> Album:
+        artist = self._repo.get_by_owner(owner_user_id)
+        if artist is None:
+            raise _artist_not_found()
+        album = Album(
+            artist_id=artist.id,
+            title=data.title,
+            album_type=data.album_type,
+            release_date=data.release_date,
+            cover_key=data.cover_key,
+        )
+        try:
+            with self._session.begin_nested():
+                self._albums.add(album)
+        except IntegrityError as exc:
+            if _constraint_name(exc) == "uq_albums_artist_title_release":
+                raise _album_conflict() from exc
+            raise
+        self._session.commit()
+        return album
+
+    def get_album(self, album_id: UUID) -> Album:
+        album = self._albums.get_by_id(album_id)
+        if album is None:
+            raise _album_not_found()
+        return album
+
+    def update_album(self, album_id: UUID, owner_user_id: UUID, data: AlbumUpdate) -> Album:
+        album = self._owned_album(album_id, owner_user_id)
+        fields = data.model_fields_set
+        if fields:
+            try:
+                with self._session.begin_nested():
+                    for field in fields:
+                        setattr(album, field, getattr(data, field))
+                    self._session.flush()
+            except IntegrityError as exc:
+                if _constraint_name(exc) == "uq_albums_artist_title_release":
+                    raise _album_conflict() from exc
+                raise
+            self._session.commit()
+            self._session.refresh(album)
+        return album
+
+    def delete_album(self, album_id: UUID, owner_user_id: UUID) -> None:
+        album = self._owned_album(album_id, owner_user_id)
+        if self._albums.has_songs(album_id):
+            raise ConflictError("An album with songs cannot be deleted.", code="album_not_empty")
+        self._albums.delete(album)
+        self._session.commit()
+
+    def _owned_album(self, album_id: UUID, owner_user_id: UUID) -> Album:
+        album = self.get_album(album_id)
+        artist = self._repo.get_by_owner(owner_user_id)
+        if artist is None or album.artist_id != artist.id:
+            raise PermissionDeniedError("Only the owning artist can modify this album.")
+        return album
+
 
 def _constraint_name(exc: IntegrityError) -> str | None:
     diag = getattr(exc.orig, "diag", None)
@@ -153,3 +212,14 @@ def _profile_exists() -> ConflictError:
 
 def _artist_not_found() -> NotFoundError:
     return NotFoundError("Artist not found.", code="artist_not_found")
+
+
+def _album_not_found() -> NotFoundError:
+    return NotFoundError("Album not found.", code="album_not_found")
+
+
+def _album_conflict() -> ConflictError:
+    return ConflictError(
+        "An album with this title and release date already exists for the artist.",
+        code="album_conflict",
+    )
