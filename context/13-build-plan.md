@@ -212,7 +212,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make up && make backend-check`; curl the returned URL (works), tamper/expire (403).
 - **Acceptance:** valid URL serves manifest and segments through the edge, not FastAPI; expired or modified tokens → 403; non-READY → 409; unauthorised quality not reachable.
 
-### T19 — Web HLS playback engine  [ ]
+### T19 — Web HLS playback engine  [x]
 - **Objective:** Framework-agnostic playback engine using hls.js/native HLS.
 - **Files:** `F/lib/player/{engine,hls}.ts`, `F/hooks/usePlayer.ts`, `frontend/package.json` (`hls.js`), e2e/unit tests.
 - **Depends on:** T18. (Uses a minimal `fetch` of `/stream` in a dev harness page; the typed API client arrives in T32.)

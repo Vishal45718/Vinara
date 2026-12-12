@@ -10,7 +10,7 @@ test("player stays mounted when navigating between pages", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Search" }).click();
   await expect(page).toHaveURL(/\/search$/);
-  await expect(page.getByRole("heading", { name: "Search" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Search", exact: true })).toBeVisible();
   await expect(page.getByRole("contentinfo", { name: "Player" })).toBeVisible();
 });
 

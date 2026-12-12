@@ -15,9 +15,9 @@ test.beforeAll(async () => {
     [
       "#EXTM3U",
       "#EXT-X-VERSION:7",
-      '#EXT-X-STREAM-INF:BANDWIDTH=64000,AVERAGE-BANDWIDTH=64000,CODECS="mp4a.40.2"',
+      '#EXT-X-STREAM-INF:BANDWIDTH=64000,AVERAGE-BANDWIDTH=64000,CODECS="opus"',
       "low/index.m3u8",
-      '#EXT-X-STREAM-INF:BANDWIDTH=128000,AVERAGE-BANDWIDTH=128000,CODECS="mp4a.40.2"',
+      '#EXT-X-STREAM-INF:BANDWIDTH=128000,AVERAGE-BANDWIDTH=128000,CODECS="opus"',
       "high/index.m3u8",
       "",
     ].join("\n"),
@@ -58,7 +58,7 @@ test("plays generated fMP4 HLS, seeks, caps quality, refreshes URL, and cleans u
   await page.getByLabel("Song ID").fill("fixture-song");
   await page.getByLabel("Access token").fill("playwright-token");
   await page.getByRole("button", { name: "Load and play" }).click();
-  await expect(page.getByRole("status")).toHaveText("Playback status: playing", { timeout: 15_000 });
+  await expect(page.getByRole("status").filter({ hasText: "Playback status:" })).toHaveText("Playback status: playing", { timeout: 15_000 });
   await expect(page.getByTestId("current-bitrate")).toContainText("kbps");
 
   const audio = page.getByLabel("Song audio");
@@ -108,7 +108,7 @@ test("surfaces stream API errors to the player harness", async ({ page }) => {
   await page.getByLabel("Song ID").fill("not-ready");
   await page.getByLabel("Access token").fill("playwright-token");
   await page.getByRole("button", { name: "Load and play" }).click();
-  await expect(page.getByRole("alert")).toHaveText("This song is not ready to play.");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("This song is not ready to play.");
 });
 
 async function createVariant(name: string, bitrateKbps: number): Promise<void> {
@@ -128,13 +128,13 @@ async function createVariant(name: string, bitrateKbps: number): Promise<void> {
       "-map",
       "0:a:0",
       "-c:a",
-      "aac",
+      "libopus",
       "-b:a",
       `${bitrateKbps}k`,
       "-ac",
       "2",
       "-ar",
-      "44100",
+      "48000",
       "-f",
       "hls",
       "-hls_time",
