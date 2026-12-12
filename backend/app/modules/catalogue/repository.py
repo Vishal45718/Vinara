@@ -66,6 +66,36 @@ class CatalogueRepository:
         statement = statement.order_by(Song.created_at.desc(), Song.id.desc()).limit(limit + 1)
         return list(self._session.scalars(statement).all())
 
+    def list_owned_songs(
+        self,
+        uploader_user_id: UUID,
+        owner_artist_id: UUID,
+        *,
+        status: SongStatus | None = None,
+        album_id: UUID | None = None,
+        limit: int,
+        after: tuple[datetime, UUID] | None = None,
+    ) -> list[Song]:
+        """Return `limit + 1` active songs owned by `uploader_user_id` + `owner_artist_id`."""
+        statement = (
+            select(Song)
+            .join(SongArtist, SongArtist.song_id == Song.id)
+            .where(
+                Song.deleted_at.is_(None),
+                Song.uploader_user_id == uploader_user_id,
+                SongArtist.artist_id == owner_artist_id,
+                SongArtist.role == SongArtistRole.PRIMARY,
+            )
+        )
+        if status is not None:
+            statement = statement.where(Song.status == status)
+        if album_id is not None:
+            statement = statement.where(Song.album_id == album_id)
+        if after is not None:
+            statement = statement.where(tuple_(Song.created_at, Song.id) < after)
+        statement = statement.order_by(Song.created_at.desc(), Song.id.desc()).limit(limit + 1)
+        return list(self._session.scalars(statement).all())
+
     def list_ready_songs_by_album(self, album_id: UUID) -> list[Song]:
         """Return active READY songs for an album ordered by disc and track number."""
         statement = (

@@ -6,11 +6,13 @@ always resolve unambiguously.
 
 from __future__ import annotations
 
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api.deps import DbSession
+from app.common.pagination import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, CursorPage
 from app.db.enums import UserRole
 from app.modules.artists.schemas import (
     AlbumCreate,
@@ -61,6 +63,17 @@ def update_my_artist_profile(
     """Role artist or admin. Partially updates the caller's own artist profile."""
     artist = ArtistService(db).update_my_profile(user.id, body)
     return ArtistOwnerRead.model_validate(artist)
+
+
+@router.get("/me/albums", response_model=CursorPage[AlbumOwnerRead])
+def list_my_albums(
+    db: DbSession,
+    user: User = _ARTIST_OR_ADMIN,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_LIMIT)] = DEFAULT_PAGE_LIMIT,
+    cursor: Annotated[str | None, Query()] = None,
+) -> CursorPage[AlbumOwnerRead]:
+    """Role artist or admin. Returns cursor-paginated albums owned by the caller's artist."""
+    return ArtistService(db).list_my_albums(user.id, limit=limit, cursor=cursor)
 
 
 @router.get("/{artist_id}", response_model=ArtistPublicRead)

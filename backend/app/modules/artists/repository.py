@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Collection
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import or_, select, text, tuple_
 from sqlalchemy.orm import Session
 
 from app.modules.artists.models import Album, Artist
@@ -56,6 +57,20 @@ class AlbumRepository:
             return {}
         stmt = select(Album).where(Album.id.in_(album_ids))
         return {album.id: album for album in self._session.scalars(stmt).all()}
+
+    def list_by_artist(
+        self,
+        artist_id: UUID,
+        *,
+        limit: int,
+        after: tuple[datetime, UUID] | None = None,
+    ) -> list[Album]:
+        """Return `limit + 1` albums owned by `artist_id` in stable keyset order."""
+        stmt = select(Album).where(Album.artist_id == artist_id)
+        if after is not None:
+            stmt = stmt.where(tuple_(Album.created_at, Album.id) < after)
+        stmt = stmt.order_by(Album.created_at.desc(), Album.id.desc()).limit(limit + 1)
+        return list(self._session.scalars(stmt).all())
 
     def add(self, album: Album) -> Album:
         self._session.add(album)

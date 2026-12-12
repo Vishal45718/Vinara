@@ -48,3 +48,9 @@ class ConflictError(DomainError):
     status_code = 409
     default_code = "conflict"
     default_message = "The request conflicts with the current state."
+
+
+class StorageError(DomainError):
+    status_code = 503
+    default_code = "storage_unavailable"
+    default_message = "Object storage is currently unavailable."

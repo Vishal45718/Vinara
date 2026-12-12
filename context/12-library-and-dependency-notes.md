@@ -16,12 +16,13 @@ Rules: pin exact versions; add a dependency only when a task needs it; record ev
 | celery | 5.4.0 | Background jobs. |
 | argon2-cffi | 23.1.0 | argon2id password hashing (T04). Defaults = RFC 9106 low-memory profile (t=3, m=64 MiB, p=4). Pulls in `argon2-cffi-bindings`. |
 | PyJWT | 2.15.1 | HS256 access JWTs with required claims and signature/expiry validation (T05); pinned after checking the current PyPI release. |
+| boto3 | 1.44.23 | S3/MinIO object storage client (`S3ObjectStorage`, SigV4 presigned URLs, bucket bootstrap) added in T11. |
 | pytest | 8.3.4 | Tests. |
 | httpx | 0.28.1 | Required by FastAPI `TestClient`. |
 | ruff | 0.8.4 | Lint + format. |
 | mypy | 1.14.0 | Static types. |
 
-**Planned additions (add in the task that needs them):** `boto3` (T11; S3 client with endpoint override for MinIO; ADR-006 allows `aioboto3`/`minio` as alternatives, but boto3 is the S3 reference implementation); `prometheus-client` (T39); `sentry-sdk` (T40); `slowapi` or a small Redis-based limiter (T41; decide in the task); `pip-audit` (T43); `locust` or `k6` for load tests (T45; k6 is a separate binary, so it is not a Python dependency).
+**Planned additions (add in the task that needs them):** `prometheus-client` (T39); `sentry-sdk` (T40); `slowapi` or a small Redis-based limiter (T41; decide in the task); `pip-audit` (T43); `locust` or `k6` for load tests (T45; k6 is a separate binary, so it is not a Python dependency).
 FFmpeg/ffprobe: system binary (installed in the backend Docker image; developers install locally). Required version ≥ 6.0.
 
 ## Frontend (`frontend/package.json`)
@@ -43,7 +44,7 @@ Fonts: system stack; no `next/font/google` (avoids build-time network).
 |---|---|---|
 | postgres | 16.6-alpine | |
 | redis | 7.4-alpine | AOF enabled for broker durability. |
-| minio/minio | RELEASE.2024-12-18T13-15-44Z | **Not pulled or run in the T01 environment (no Docker available).** Verify the tag on first `make up`; if unavailable, pick the nearest published release and record it here. |
+| minio/minio | RELEASE.2024-12-18T13-15-44Z | T11 pull check failed (`pull access denied` / repository requires auth on Docker Hub); evaluate an unauthenticated mirror/tag or RustFS/S3-compatible alternative before `make up`. |
 | minio/mc | RELEASE.2024-11-21T17-21-54Z | Same caveat. |
 MinIO's community edition has changed licensing/feature scope over time; production should prefer AWS S3 or a managed S3-compatible service (ADR-006).
 

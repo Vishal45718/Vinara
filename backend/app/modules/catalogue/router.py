@@ -9,10 +9,11 @@ from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api.deps import DbSession
 from app.common.pagination import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, CursorPage
-from app.db.enums import UserRole
+from app.db.enums import SongStatus, UserRole
 from app.modules.auth.deps import get_optional_current_user, require_role
 from app.modules.catalogue.schemas import (
     AlbumPublicRead,
+    ArtistDashboardSongRead,
     SongCreditRead,
     SongMetadataRead,
     SongOwnerDetailRead,
@@ -65,6 +66,26 @@ def delete_song_metadata(
     """Role artist (owner) or admin (takedown). Soft-deletes a song."""
     CatalogueService(db).soft_delete_song(song_id, user.id, user.role)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# Declared before `/{artist_id}/songs` so `/artists/me/*` always resolves first.
+@artists_songs_router.get("/me/songs", response_model=CursorPage[ArtistDashboardSongRead])
+def list_my_songs(
+    db: DbSession,
+    user: User = _ARTIST_OR_ADMIN,
+    status: Annotated[SongStatus | None, Query()] = None,
+    album_id: Annotated[UUID | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_LIMIT)] = DEFAULT_PAGE_LIMIT,
+    cursor: Annotated[str | None, Query()] = None,
+) -> CursorPage[ArtistDashboardSongRead]:
+    """Role artist or admin. Lists the caller's own active songs across all statuses."""
+    return CatalogueService(db).list_my_songs(
+        user.id,
+        status=status,
+        album_id=album_id,
+        limit=limit,
+        cursor=cursor,
+    )
 
 
 @artists_songs_router.get("/{artist_id}/songs", response_model=CursorPage[SongPublicRead])

@@ -124,6 +124,8 @@ Request: `{ "name": "Nova", "bio": "Electronic producer", "avatar_key": null }` 
 Returns the caller's `ArtistOwnerRead` profile (same shape as `POST /artists/me`). 403 `forbidden` for listeners; 404 `artist_not_found` if an admin has no profile.
 ### PATCH /artists/me (role `artist` or `admin`) → 200
 Partially updates `name`, `bio`, or `avatar_key` (explicit `null` clears `bio`/`avatar_key`; `name: null` is 422; `slug` remains stable). Returns updated `ArtistOwnerRead`.
+### GET /artists/me/albums?limit=20&cursor= (role `artist` or `admin`) → 200
+Paginated `AlbumOwnerRead` list of albums owned by the caller's artist profile, ordered newest first (`created_at DESC, id DESC`). `limit` 1–100; 400 `invalid_cursor` on malformed cursor; 403 `forbidden` for listeners; 404 `artist_not_found` if an admin has no profile.
 
 ## Artist uploads (role `artist`)
 ### POST /songs/upload-init
@@ -138,10 +140,11 @@ Partially updates `name`, `bio`, or `avatar_key` (explicit `null` clears `bio`/`
               "headers": { "Content-Type": "audio/flac" }, "expires_at": "…" },
   "status": "UPLOADING" }
 ```
-400 `file_too_large`/`unsupported_type`. Files above the single-PUT limit use multipart (T12 documents the threshold).
+400 `file_too_large`/`unsupported_type`. Accepted audio MIME types: MP3 (`audio/mpeg`, `audio/mp3`), AAC/M4A (`audio/mp4`, `audio/aac`, `audio/x-m4a`, `audio/m4a`), FLAC (`audio/flac`, `audio/x-flac`), WAV (`audio/wav`, `audio/x-wav`, `audio/wave`, `audio/vnd.wave`), and Ogg/Opus (`audio/ogg`, `application/ogg`, `audio/opus`). Maximum upload size is 200 MiB (`209,715,200` bytes); since the S3/MinIO single-PUT limit is 5 GiB, all uploads within this cap use a single presigned `PUT` (multipart upload is deferred unless the size cap expands beyond single-PUT limits). When `song_id` is provided (and owned by the caller), `title` is optional and a new `song_assets` version (`max + 1`, `PENDING_UPLOAD`) is created without downgrading an already `READY` song.
 ### POST /songs/{song_id}/upload-complete
 Request `{ "asset_id": "…", "sha256": "…" }` (checksum optional) → 202 `{ "song_id": "…", "status": "PROCESSING" }`. Verifies the object exists and size matches, then enqueues processing. Idempotent. 409 `upload_missing`.
-### GET /artists/me/songs?status=&limit=&cursor= → paginated songs of all statuses with `status`, `status_reason`.
+### GET /artists/me/songs?status=&album_id=&limit=20&cursor= (role `artist` or `admin`) → 200
+Paginated active songs owned by the caller (uploader and `primary` artist) across all statuses (`UPLOADING|PROCESSING|READY|FAILED`) with `status`, `status_reason`, `track_number`, `disc_number`, `artists`, `album`, `created_at`, and `updated_at`. Supports optional `status` and `album_id` filters and opaque keyset pagination (`created_at DESC, id DESC`, `limit` 1–100). Excludes soft-deleted songs and other artists' songs (including songs where the caller is only `featured`). 400 `invalid_cursor`, 403 `forbidden` for listeners, 404 `artist_not_found` if an admin has no profile.
 `POST /songs` is not exposed as an HTTP endpoint: T08 provides `CatalogueService.create_draft` for
 the upload-init flow. It accepts metadata plus optional `artists` credits and creates the song in
 `UPLOADING` state. If credits are omitted, the caller's artist profile is assigned as the sole

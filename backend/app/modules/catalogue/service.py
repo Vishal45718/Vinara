@@ -23,6 +23,7 @@ from app.modules.catalogue.repository import CatalogueRepository
 from app.modules.catalogue.schemas import (
     AlbumPublicRead,
     AlbumSongRead,
+    ArtistDashboardSongRead,
     SongAlbumSummary,
     SongArtistSummary,
     SongCreate,
@@ -40,7 +41,9 @@ class CatalogueService:
         self._repo = CatalogueRepository(session)
         self._artists = ArtistService(session)
 
-    def create_draft(self, uploader_user_id: UUID, data: SongCreate) -> Song:
+    def create_draft(
+        self, uploader_user_id: UUID, data: SongCreate, *, commit: bool = True
+    ) -> Song:
         """Create a metadata draft with a required primary artist and optional credits."""
         owner_artist = self._artists.get_owned_by(uploader_user_id)
         if owner_artist is None:
@@ -69,7 +72,14 @@ class CatalogueService:
             if _constraint_name(exc) == "uq_songs_album_disc_track":
                 raise _track_conflict() from exc
             raise
-        self._session.commit()
+        if commit:
+            self._session.commit()
+        return song
+
+    def require_owned_song(self, song_id: UUID, actor_user_id: UUID) -> Song:
+        """Public inter-module helper: return active song or raise 404/403."""
+        song = self._get_active_song(song_id)
+        self._require_owner(song, actor_user_id)
         return song
 
     def get_song(self, song_id: UUID, actor_user_id: UUID, role: UserRole) -> Song:
@@ -121,6 +131,48 @@ class CatalogueService:
             lambda song: encode_timestamp_id_cursor(song.created_at, song.id),
         )
         return CursorPage(items=self._build_song_dtos(songs), next_cursor=next_cursor)
+
+    def list_my_songs(
+        self,
+        actor_user_id: UUID,
+        *,
+        status: SongStatus | None = None,
+        album_id: UUID | None = None,
+        limit: int = DEFAULT_PAGE_LIMIT,
+        cursor: str | None = None,
+    ) -> CursorPage[ArtistDashboardSongRead]:
+        """Return cursor-paginated active songs owned by the caller across all statuses."""
+        owner_artist = self._artists.get_owned_by(actor_user_id)
+        if owner_artist is None:
+            raise NotFoundError("Artist profile not found.", code="artist_not_found")
+        after = decode_timestamp_id_cursor(cursor) if cursor is not None else None
+        rows = self._repo.list_owned_songs(
+            actor_user_id,
+            owner_artist.id,
+            status=status,
+            album_id=album_id,
+            limit=limit,
+            after=after,
+        )
+        songs, next_cursor = paginate_items(
+            rows,
+            limit,
+            lambda song: encode_timestamp_id_cursor(song.created_at, song.id),
+        )
+        public_dtos = self._build_song_dtos(songs)
+        items = [
+            ArtistDashboardSongRead(
+                **dto.model_dump(),
+                status=song.status,
+                status_reason=song.status_reason,
+                track_number=song.track_number,
+                disc_number=song.disc_number,
+                created_at=song.created_at,
+                updated_at=song.updated_at,
+            )
+            for song, dto in zip(songs, public_dtos, strict=True)
+        ]
+        return CursorPage(items=items, next_cursor=next_cursor)
 
     def get_public_album(self, album_id: UUID) -> AlbumPublicRead:
         """Return public album metadata with ordered active READY tracks."""

@@ -24,7 +24,6 @@ from app.db.mixins import TimestampMixin, UUIDPrimaryKeyMixin
 from app.db.types import enum_check, enum_column
 
 # Deferred to later tasks (they depend on tables that do not exist yet):
-#   songs.active_asset_id -> song_assets   (T12)
 #   songs.search_vector (generated tsvector) and search indexes   (T23)
 
 
@@ -50,6 +49,16 @@ class Song(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         server_default="UPLOADING",
     )
     status_reason: Mapped[str | None] = mapped_column(String(500))
+    active_asset_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "song_assets.id",
+            ondelete="SET NULL",
+            deferrable=True,
+            initially="DEFERRED",
+            use_alter=True,
+        ),
+        nullable=True,
+    )
     play_count: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

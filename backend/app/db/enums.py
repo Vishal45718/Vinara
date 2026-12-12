@@ -30,3 +30,10 @@ class SongArtistRole(StrEnum):
     FEATURED = "featured"
     PRODUCER = "producer"
     COMPOSER = "composer"
+
+
+class SongAssetStatus(StrEnum):
+    PENDING_UPLOAD = "PENDING_UPLOAD"
+    UPLOADED = "UPLOADED"
+    VALIDATED = "VALIDATED"
+    REJECTED = "REJECTED"

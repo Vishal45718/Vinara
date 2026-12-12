@@ -169,6 +169,15 @@ class SongOwnerDetailRead(SongPublicRead):
     status_reason: str | None
 
 
+class ArtistDashboardSongRead(SongOwnerDetailRead):
+    """Dashboard song entry for `/artists/me/songs` including track slot and timestamps."""
+
+    track_number: int | None
+    disc_number: int
+    created_at: datetime
+    updated_at: datetime
+
+
 class AlbumSongRead(BaseModel):
     """Ordered READY track entry returned inside `AlbumPublicRead`."""
 

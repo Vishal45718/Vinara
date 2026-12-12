@@ -18,9 +18,9 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T07 | Album management | 2 | [x] |
 | T08 | Song metadata management | 2 | [x] |
 | T09 | Public catalogue read APIs | 2 | [x] |
-| T10 | Artist catalogue dashboard APIs | 2 | [ ] |
-| T11 | Object storage adapter and bucket bootstrap | 3 | [ ] |
-| T12 | Presigned upload init | 3 | [ ] |
+| T10 | Artist catalogue dashboard APIs | 2 | [x] |
+| T11 | Object storage adapter and bucket bootstrap | 3 | [x] |
+| T12 | Presigned upload init | 3 | [x] |
 | T13 | Upload completion and processing state machine | 3 | [ ] |
 | T14 | Celery worker foundation | 3 | [ ] |
 | T15 | Audio probing and validation task | 3 | [ ] |
@@ -134,7 +134,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check`.
 - **Acceptance:** non-READY song → 404 for the public, visible to owner; pagination stable under inserts; query count bounded.
 
-### T10 — Artist catalogue dashboard APIs  [ ]
+### T10 — Artist catalogue dashboard APIs  [x]
 - **Objective:** `GET /artists/me/songs` and artist-side listing/filters.
 - **Files:** `B/modules/catalogue/router.py` (+ service/repo), tests.
 - **Depends on:** T09.
@@ -145,7 +145,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 ---
 # Phase 3 — Upload processing
 
-### T11 — Object storage adapter and bucket bootstrap  [ ]
+### T11 — Object storage adapter and bucket bootstrap  [x]
 - **Objective:** Concrete S3/MinIO implementation of `ObjectStorage`.
 - **Files:** `B/platform/storage/s3.py`, `B/platform/storage/keys.py`, `B/platform/storage/__init__.py`, `B/api/deps.py`, `backend/requirements.txt` (`boto3`), tests, `docs/storage.md`.
 - **Depends on:** T01 (T02 not required).
@@ -153,7 +153,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make up && make backend-check && pytest -m storage`.
 - **Acceptance:** presigned PUT then GET round-trips against MinIO; key builders reject path traversal; buckets are private.
 
-### T12 — Presigned upload init  [ ]
+### T12 — Presigned upload init  [x]
 - **Objective:** `POST /songs/upload-init` creating the draft song, asset and presigned PUT.
 - **Files:** `B/modules/uploads/{models,schemas,repository,service,router}.py`, migration for `song_assets`, tests.
 - **Depends on:** T08, T11.

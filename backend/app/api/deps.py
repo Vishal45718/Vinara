@@ -1,12 +1,25 @@
-"""Shared FastAPI dependencies. Auth dependencies are added in T05."""
+"""Shared FastAPI dependencies."""
 
 from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.platform.storage.base import ObjectStorage
+from app.platform.storage.s3 import S3ObjectStorage
 
 DbSession = Annotated[Session, Depends(get_db)]
+
+
+def get_object_storage(request: Request) -> ObjectStorage:
+    storage: ObjectStorage | None = getattr(request.app.state, "object_storage", None)
+    if storage is None:
+        storage = S3ObjectStorage.from_settings(request.app.state.settings)
+        request.app.state.object_storage = storage
+    return storage
+
+
+ObjectStorageDep = Annotated[ObjectStorage, Depends(get_object_storage)]

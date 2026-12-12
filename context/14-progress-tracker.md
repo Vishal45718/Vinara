@@ -3,13 +3,16 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T09 — Public catalogue read APIs.
-- **Next task (exact):** **T10 — Artist catalogue dashboard APIs.**
-- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migration `0001` creates the core tables, authentication supports JWT access tokens, rotating refresh-token families, logout, current-user reads and role dependencies, artist profiles, albums, song metadata management, and public catalogue read APIs (`GET /songs/{song_id}`, `GET /artists/{artist_id}/songs`, `GET /albums/{album_id}`) are live with opaque cursor pagination and bounded O(1) query counts. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
+- **Last completed task:** T12 — Presigned upload init.
+- **Next task (exact):** **T13 — Upload completion and processing state machine.**
+- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migrations `0001`–`0002` create the core tables plus `song_assets` and `songs.active_asset_id`, authentication, artist profiles, albums, song metadata management, public/dashboard catalogue APIs, object storage adapters, and `POST /api/v1/songs/upload-init` are live. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
 
 ## Completed tasks
 | Task | Date | Summary |
 |---|---|---|
+| T12 | 2026-12-12 | `SongAsset` model + migration `0002` (`song_assets` and `songs.active_asset_id`), `POST /songs/upload-init` (role `artist`, 200 MiB size & audio MIME validation, atomic draft/version creation + presigned PUT with signed `Content-Type`/`Content-Length`, re-upload `version = max + 1` preserving READY songs), multipart threshold documented, and 32 new unit/DB tests (+1 MinIO integration test skipped without MinIO); 302 passed, 2 skipped. |
+| T11 | 2026-12-12 | `S3ObjectStorage` (SigV4, path-style, `S3_PUBLIC_ENDPOINT_URL` presigning with signed `Content-Type`/`Content-Length`, error mapping), `InMemoryObjectStorage`, pure key builders with traversal validation, `ensure_private_buckets`, `get_object_storage` DI, `boto3==1.44.23`, hardened `infra/minio-init.sh`, `docs/storage.md`, 35 unit tests + `storage`-marked MinIO integration suite (skipped: Docker Hub `minio/minio` pull denied); 270 backend tests pass. |
+| T10 | 2026-12-12 | `GET /artists/me/songs` (all active own statuses with `status`/`album_id` filters and keyset pagination) and `GET /artists/me/albums` (own album listing with keyset pagination), route ordering before `/artists/{artist_id}*`, updated `06-api-contract.md`, and 5 new dashboard unit/DB tests; full PostgreSQL suite passes (235 tests). |
 | T09 | 2026-12-12 | `app/common/pagination.py` opaque keyset cursor helper, `GET /songs/{song_id}` (READY-only publicly; owner/admin see status), `GET /artists/{artist_id}/songs` (stable cursor pagination), completed `GET /albums/{album_id}` (ordered READY tracks), O(1) batch DTO hydration avoiding N+1 queries, updated `06-api-contract.md`, and 24 new unit/DB tests; full PostgreSQL suite passes (230 tests). |
 | T08 | 2026-12-12 | Catalogue schemas/repository/service and PATCH/DELETE song metadata endpoints; draft creation service for T12 defaults the caller's artist as primary credit; ownership, album, credit, track-slot conflict, and soft-delete rules; 24 tests added; full PostgreSQL suite passes (206 tests). |
 | T07 | 2026-12-12 | Album create/read/update/delete routes, schemas and repository in the artists module; owner-only mutation, duplicate conflict mapping (including null release dates), and non-empty deletion guard; contract updated; 18 album schema/API tests added. PostgreSQL 16.6 checks passed (182 total). |
@@ -19,6 +22,61 @@ Update this file at the end of every task. Never record a command as passed unle
 | T03 | 2026-12-11 | Models and migration `0001` for users, refresh_tokens, artists, albums, songs, song_artists with constraints, partial/expression indexes and FK rules; 36 new constraint tests; ADR-019. |
 | T02 | 2026-12-11 | PostgreSQL test harness (isolated `_test` database, Alembic-migrated, transactional sessions), skip/`REQUIRE_DB` policy, migration round-trip and drift tests, `make test-db` and `make db-reset`. |
 | T01 | 2026-12-09 | Monorepo scaffold, 15 context documents, AGENTS/CLAUDE/GEMINI, FastAPI skeleton with health/ready, Celery config, Alembic config, Next.js shell with tokens and placeholder pages, Docker Compose infra, Makefile, capacity model script. |
+
+## T12 — files created or modified
+- Created: `backend/app/modules/uploads/{models,schemas,repository,service,router}.py`, `backend/alembic/versions/0002_song_assets.py`, `backend/tests/uploads/{__init__,test_upload_init_schemas,test_upload_init_api}.py`.
+- Modified: `backend/app/db/{enums,registry}.py`, `backend/app/core/config.py`, `backend/app/modules/catalogue/{models,service}.py`, `backend/app/api/router.py`, `backend/tests/support/factories.py`, `context/{06-api-contract,13-build-plan,14-progress-tracker}.md`, `docs/storage.md`.
+
+## T12 — commands executed and results
+| Command | Result |
+|---|---|
+| PostgreSQL 16 reachability check at `localhost:5433` using `.venv311` | Passed; `(True, 'ok')` on Python 3.11.18. |
+| `cd backend && .venv311/bin/ruff format --check .` | Passed; 110 files already formatted. |
+| `cd backend && .venv311/bin/ruff check .` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 70 source files (`strict`). |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest tests/db/test_migrations.py` | Passed; 4 migration round-trip & `alembic check` tests (with `use_alter=True` on `Song.active_asset_id` avoiding `SAWarning`). |
+| `cd backend && .venv311/bin/pytest tests/uploads/test_upload_init_schemas.py` | Passed; 26 unit tests. |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest tests/uploads/test_upload_init_api.py -rs` | `6 passed, 1 skipped` (`test_upload_init_round_trips_against_minio` skipped because MinIO is unavailable). |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest -rs` | `302 passed, 2 skipped` (`storage`-marked MinIO tests skipped), 1 third-party Starlette deprecation warning. |
+
+Follow-up & runtime notes:
+- Multipart upload follow-up: S3/MinIO single-PUT supports up to 5 GiB while `UPLOAD_MAX_SIZE_BYTES` is 200 MiB (`209,715,200` bytes), so all uploads currently use a single presigned `PUT`; implement multipart upload only if the max upload limit expands beyond single-PUT limits (e.g. uncompressed studio stems).
+- Checks ran in `backend/.venv311` (Python 3.11.18) against PostgreSQL 16.6 (`sonara-postgres-1` on `localhost:5433`). Live MinIO upload round-trip remains unverified until an S3/MinIO server is running.
+
+## T11 — files created or modified
+- Created: `backend/app/platform/storage/{keys,memory,s3}.py`, `docs/storage.md`, `backend/tests/platform/{__init__,test_storage_keys,test_storage_adapters,test_storage_minio}.py`.
+- Modified: `backend/app/platform/storage/__init__.py`, `backend/app/core/errors.py` (`StorageError`), `backend/app/api/deps.py` (`get_object_storage`, `ObjectStorageDep`), `backend/requirements.txt` (`boto3==1.44.23`), `backend/pyproject.toml` (`storage` marker, `.venv311` ruff exclude), `infra/minio-init.sh` (`mc anonymous set none`), `context/{12-library-and-dependency-notes,13-build-plan,14-progress-tracker}.md`.
+
+## T11 — commands executed and results
+| Command | Result |
+|---|---|
+| `sh -n infra/minio-init.sh` | Passed. |
+| `cd backend && .venv311/bin/ruff format --check .` | Passed; 102 files already formatted. |
+| `cd backend && .venv311/bin/ruff check .` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 65 source files (`strict`). |
+| `cd backend && .venv311/bin/pytest tests/platform/test_storage_keys.py tests/platform/test_storage_adapters.py` | Passed; 35 unit tests, 1 third-party Starlette deprecation warning. |
+| `cd backend && .venv311/bin/pytest -m storage -rs` (no MinIO running) | Skipped explicitly (`1 skipped, 270 deselected`); `REQUIRE_STORAGE=1` failed with exit code 1 as intended. |
+| `docker run ... minio/minio:RELEASE.2024-12-18T13-15-44Z` | Failed (`pull access denied` / repository requires auth on Docker Hub). |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest -rs` | Passed; `270 passed, 1 skipped` (`test_storage_minio.py`), 1 third-party Starlette deprecation warning (PostgreSQL 16.6 on `localhost:5433`). |
+
+Runtime/environment notes: checks ran in `backend/.venv311` (Python 3.11.18) with `boto3==1.44.23` installed; PostgreSQL 16.6 ran on `localhost:5433` (`sonara-postgres-1`). Live MinIO round-trip in `tests/platform/test_storage_minio.py` remains unexecuted against a real MinIO server because `minio/minio:RELEASE.2024-12-18T13-15-44Z` could not be pulled from Docker Hub (`pull access denied`).
+
+## T10 — files created or modified
+- Created: `backend/tests/catalogue/test_artist_dashboard_api.py`.
+- Modified: `backend/app/modules/artists/{repository,service,router}.py` (`AlbumRepository.list_by_artist`, `ArtistService.list_my_albums`, `GET /artists/me/albums` before `GET /artists/{artist_id}`), `backend/app/modules/catalogue/{schemas,repository,service,router}.py` (`ArtistDashboardSongRead`, `CatalogueRepository.list_owned_songs`, `CatalogueService.list_my_songs`, `GET /artists/me/songs` before `GET /artists/{artist_id}/songs`), `context/{06-api-contract,13-build-plan,14-progress-tracker}.md`.
+
+## T10 — commands executed and results
+| Command | Result |
+|---|---|
+| PostgreSQL 16 reachability check at `localhost:5433` using `.venv311` | Passed; `(True, 'ok')` on Python 3.11.18. |
+| `cd backend && .venv311/bin/ruff format --check .` | Passed; 95 files already formatted. |
+| `cd backend && .venv311/bin/ruff check .` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 62 source files (`strict`). |
+| `cd backend && .venv311/bin/pytest tests/catalogue/test_artist_dashboard_api.py -k precede` | Passed; 1 unit test, 4 deselected, 1 third-party Starlette deprecation warning. |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest tests/catalogue/test_artist_dashboard_api.py` | Passed; 5 tests, 1 third-party Starlette deprecation warning. |
+| `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 .venv311/bin/pytest` | Passed; 235 tests, 1 third-party Starlette deprecation warning. |
+
+Runtime/environment notes: checks ran in `backend/.venv311` (Python 3.11.18); PostgreSQL 16.6 ran on `localhost:5433` (`sonara-postgres-1`).
 
 ## T09 — files created or modified
 - Created: `backend/app/common/{__init__,pagination}.py`, `backend/tests/catalogue/{test_pagination,test_public_catalogue_api}.py`.
@@ -195,4 +253,4 @@ Environment note: Docker is unavailable, so PostgreSQL 16.16 was installed with 
 7. Open product questions listed at the end of `02-requirements.md` (concurrency target, lossless uploads, anonymous playback) can change `03` materially.
 
 ## Next task
-**T10 — Artist catalogue dashboard APIs.** Read `13-build-plan.md` → T10, `04`, `05`, `06`, and relevant catalogue code. Depends on T09.
+**T13 — Upload completion and processing state machine.** Read `13-build-plan.md` → T13, `05`, `06`, `07`, and `uploads/*`. Depends on T12.

@@ -8,7 +8,7 @@ dependencies = ["PyJWT==2.15.1"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["alembic/versions"]
+extend-exclude = ["alembic/versions", ".venv311"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "S", "RUF"]
@@ -37,5 +37,6 @@ testpaths = ["tests"]
 addopts = "-q --strict-markers"
 markers = [
     "db: needs a reachable PostgreSQL server (skipped with a reason if unavailable; set REQUIRE_DB=1 to fail instead)",
+    "storage: needs a reachable MinIO/S3 server (skipped with a reason if unavailable; set REQUIRE_STORAGE=1 to fail instead)",
 ]
 filterwarnings = ["error::DeprecationWarning:app.*"]

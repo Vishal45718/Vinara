@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     s3_bucket_media: str = "sonara-media"
     s3_presign_upload_ttl_seconds: int = 900
     s3_force_path_style: bool = True
+    upload_max_size_bytes: int = 200 * 1024 * 1024
 
     healthcheck_timeout_seconds: float = 2.0
 

@@ -11,6 +11,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.catalogue.router import albums_router as public_albums_router
 from app.modules.catalogue.router import artists_songs_router
 from app.modules.catalogue.router import router as catalogue_router
+from app.modules.uploads.router import router as uploads_router
 from app.modules.users.router import router as users_router
 
 # Unversioned operational endpoints.
@@ -27,4 +28,5 @@ api_v1_router.include_router(artists_router)
 api_v1_router.include_router(albums_router)
 api_v1_router.include_router(public_albums_router)
 api_v1_router.include_router(artists_songs_router)
+api_v1_router.include_router(uploads_router)
 api_v1_router.include_router(catalogue_router)

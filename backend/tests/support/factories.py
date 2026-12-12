@@ -14,6 +14,7 @@ from app.db.registry import registry_loaded
 from app.modules.artists.models import Album, Artist
 from app.modules.auth.models import RefreshToken
 from app.modules.catalogue.models import Song, SongArtist
+from app.modules.uploads.models import SongAsset
 from app.modules.users.models import User
 
 assert registry_loaded
@@ -90,3 +91,20 @@ def make_refresh_token(session: Session, user: User, **overrides: Any) -> Refres
     session.add(token)
     session.flush()
     return token
+
+
+def make_song_asset(session: Session, song: Song, **overrides: Any) -> SongAsset:
+    n = next(_counter)
+    version = int(overrides.get("version", 1))
+    values: dict[str, Any] = {
+        "song_id": song.id,
+        "version": version,
+        "bucket": "sonara-originals",
+        "storage_key": f"originals/{song.id}/v{version}/source-{n}.flac",
+        "content_type": "audio/flac",
+        "size_bytes": 1024,
+    }
+    asset = SongAsset(**{**values, **overrides})
+    session.add(asset)
+    session.flush()
+    return asset

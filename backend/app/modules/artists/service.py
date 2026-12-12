@@ -10,10 +10,23 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.common.pagination import (
+    DEFAULT_PAGE_LIMIT,
+    CursorPage,
+    decode_timestamp_id_cursor,
+    encode_timestamp_id_cursor,
+    paginate_items,
+)
 from app.core.errors import ConflictError, NotFoundError, PermissionDeniedError
 from app.modules.artists.models import Album, Artist
 from app.modules.artists.repository import AlbumRepository, ArtistRepository
-from app.modules.artists.schemas import AlbumCreate, AlbumUpdate, ArtistCreate, ArtistUpdate
+from app.modules.artists.schemas import (
+    AlbumCreate,
+    AlbumOwnerRead,
+    AlbumUpdate,
+    ArtistCreate,
+    ArtistUpdate,
+)
 from app.modules.users.service import UserService
 
 SLUG_MAX_LENGTH = 100
@@ -174,6 +187,27 @@ class ArtistService:
     def get_albums_by_ids(self, album_ids: Collection[UUID]) -> dict[UUID, Album]:
         """Batch-fetch albums by ID for cross-module DTO hydration."""
         return self._albums.get_by_ids(album_ids)
+
+    def list_my_albums(
+        self,
+        owner_user_id: UUID,
+        *,
+        limit: int = DEFAULT_PAGE_LIMIT,
+        cursor: str | None = None,
+    ) -> CursorPage[AlbumOwnerRead]:
+        """Return cursor-paginated albums owned by the authenticated artist."""
+        artist = self.get_my_profile(owner_user_id)
+        after = decode_timestamp_id_cursor(cursor) if cursor is not None else None
+        rows = self._albums.list_by_artist(artist.id, limit=limit, after=after)
+        albums, next_cursor = paginate_items(
+            rows,
+            limit,
+            lambda album: encode_timestamp_id_cursor(album.created_at, album.id),
+        )
+        return CursorPage(
+            items=[AlbumOwnerRead.model_validate(album) for album in albums],
+            next_cursor=next_cursor,
+        )
 
     def update_album(self, album_id: UUID, owner_user_id: UUID, data: AlbumUpdate) -> Album:
         album = self._owned_album(album_id, owner_user_id)
