@@ -3,9 +3,9 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T18 — Authorised streaming: signed manifest URLs.
-- **Next task (exact):** **T19 — Web HLS playback engine.**
-- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migrations `0001`–`0003` create the core tables plus `song_assets`, `songs.active_asset_id`, and `song_variants`, and authentication, artist profiles, albums, song metadata management, public/dashboard catalogue APIs, object storage adapters, presigned upload init + completion, upload retry (`POST /songs/{song_id}/retry`), Celery worker foundation, `ffprobe` validation, AAC fMP4 HLS transcoding, master/variant manifest generation, media-bucket publishing, cleanup, and authorised streaming (`GET /songs/{song_id}/stream`, `StreamSigner`, local edge validation proxy + SigV4 origin proxy) are live. Domain errors map to the JSON error envelope. Frontend renders the shell and placeholder pages.
+- **Last completed task:** T18 — Authorised streaming: signed manifest URLs. T19 implementation is in place but remains unverified because the Playwright Chromium headless-shell installation stalls after download.
+- **Next task (exact):** **T19 — Web HLS playback engine (finish browser verification).**
+- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migrations `0001`–`0003` create the core tables plus `song_assets`, `songs.active_asset_id`, and `song_variants`, and authentication, artist profiles, albums, song metadata management, public/dashboard catalogue APIs, object storage adapters, presigned upload init + completion, upload retry (`POST /songs/{song_id}/retry`), Celery worker foundation, `ffprobe` validation, AAC fMP4 HLS transcoding, master/variant manifest generation, media-bucket publishing, cleanup, and authorised streaming (`GET /songs/{song_id}/stream`, `StreamSigner`, local edge validation proxy + SigV4 origin proxy) are live. T19 adds the web HLS playback engine and dev harness; Chromium E2E verification is pending. Domain errors map to the JSON error envelope.
 
 ## Completed tasks
 | Task | Date | Summary |
@@ -356,5 +356,12 @@ Environment note: Docker is unavailable, so PostgreSQL 16.16 was installed with 
 6. Frontend has an `npm audit` baseline that has not been reviewed (scheduled for T43).
 7. Open product questions listed at the end of `02-requirements.md` (concurrency target, lossless uploads, anonymous playback) can change `03` materially.
 
+## T19 — implementation and verification status
+- Implemented in the working tree: `frontend/src/lib/player/{engine,hls}.ts`, `frontend/src/hooks/usePlayer.ts`, `frontend/src/app/(app)/player-test/{page,PlayerTestHarness}.tsx`, `frontend/e2e/player.spec.ts`; added pinned `hls.js==1.7.3`; updated `context/10-ui-design-guidelines.md` and `context/12-library-and-dependency-notes.md`.
+- Environment confirmed: PostgreSQL 16.6 reachable at `localhost:5433`, Redis reachable at `localhost:6379`, Python 3.11.18 in `backend/.venv311`.
+- Passed: `cd frontend && npm run lint && npm run typecheck`; `cd frontend && npm run build`; `cd backend && .venv311/bin/ruff format --check . && .venv311/bin/ruff check . && .venv311/bin/mypy app`; and `TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest -rs` (362 passed, 4 MinIO-dependent skips, 1 Starlette deprecation warning).
+- Pending: `cd frontend && npm run e2e -- --project=chromium`. Playwright starts its local web server when run with loopback permission but all 5 browser tests fail to launch because `chromium_headless_shell-1148/chrome-linux/headless_shell` is missing. `npx playwright install chromium-headless-shell` downloaded to 100% but stalls during extraction (only `icudtl.dat` appears); it was interrupted. Do not mark T19 complete until this E2E run passes.
+- Frontend npm install reported 10 dependency audit findings (5 moderate, 4 high, 1 critical), including a warning for the existing pinned Next.js 15.1.3; dependency updates are outside T19 scope.
+
 ## Next task
-**T17 — Manifests, rendition persistence, failure handling, cleanup.** Read `13-build-plan.md` → T17, `05`, `06`, `07`, `uploads/*`, and `docs/workers.md`. Depends on T16.
+**T19 — Web HLS playback engine (finish browser verification).** Re-run Chromium Playwright after resolving the browser install/extraction issue; only then tick T19 and proceed to T20.

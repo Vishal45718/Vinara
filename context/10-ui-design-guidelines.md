@@ -44,6 +44,8 @@ System font stack (no network fonts, so builds work offline): `Avenir Next`, `Se
 - Visible keyboard focus (accent outline). Buttons are real `<button>`s; the progress bar is an accessible slider once interactive (T36). Media keys and `navigator.mediaSession` supported in T36.
 - Hover is a bonus, never the only affordance (touch devices).
 
+T19 adds the playback engine and a development-only `/player-test` harness; it is hidden in production and uses these semantic color tokens. `PlayerBar` remains a placeholder until the controls are wired in T36.
+
 ## Content and copy
 Plain, specific, sentence case. Name actions by what happens ("Create playlist", "Save changes"); keep names identical through a flow. Errors say what happened and what to do next, without apologising. Empty states say what will appear and how to fill it. Loading uses skeletons shaped like the final content.
 
