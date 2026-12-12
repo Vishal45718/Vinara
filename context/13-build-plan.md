@@ -220,7 +220,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** FE; Playwright test with a generated tiny HLS fixture served locally.
 - **Acceptance:** plays a READY song in Chromium; seeking works; switching cap changes the level; expired URL is refreshed.
 
-### T20 — Playback controls and queue state  [ ]
+### T20 — Playback controls and queue state  [x]
 - **Objective:** Queue, next/previous, shuffle, repeat.
 - **Files:** `F/lib/player/queue.ts`, `F/hooks/usePlayer.ts`, tests.
 - **Depends on:** T19.

@@ -63,7 +63,7 @@ test("plays generated fMP4 HLS, seeks, caps quality, refreshes URL, and cleans u
 
   const audio = page.getByLabel("Song audio");
   await expect.poll(() => audio.evaluate((element) => (element as HTMLAudioElement).currentTime)).toBeGreaterThan(0.5);
-  const seek = page.getByRole("slider", { name: "Seek" });
+  const seek = page.locator("main").getByRole("slider", { name: "Seek" });
   await seek.evaluate((element) => {
     const slider = element as HTMLInputElement;
     slider.value = "5";
