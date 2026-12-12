@@ -9,6 +9,7 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PLACEHOLDER_JWT_SECRET = "change-me-local-only-placeholder"  # noqa: S105
+_PLACEHOLDER_STREAM_SECRET = "change-me-stream-secret-local-only"  # noqa: S105
 
 
 class Settings(BaseSettings):
@@ -44,6 +45,11 @@ class Settings(BaseSettings):
     abandoned_upload_ttl_hours: int = Field(default=24, ge=1)
     transcode_aac_bitrates_kbps: list[int] = Field(default_factory=lambda: [64, 128, 320])
     transcode_timeout_seconds: float = 300.0
+    cdn_base_url: str = "http://localhost:9080"
+    stream_signing_secret: str = _PLACEHOLDER_STREAM_SECRET
+    stream_url_ttl_seconds: int = Field(default=300, ge=1)
+    streaming_free_max_quality_kbps: int = Field(default=128, ge=1)
+    streaming_premium_max_quality_kbps: int = Field(default=320, ge=1)
 
     healthcheck_timeout_seconds: float = 2.0
 
@@ -71,6 +77,17 @@ class Settings(BaseSettings):
         if self.app_env not in {"local", "test"} and len(self.jwt_secret_key.encode()) < 32:
             raise ValueError(
                 "JWT_SECRET_KEY must contain at least 32 bytes outside local and test."
+            )
+        if (
+            self.app_env not in {"local", "test"}
+            and self.stream_signing_secret == _PLACEHOLDER_STREAM_SECRET
+        ):
+            raise ValueError(
+                "STREAM_SIGNING_SECRET must be set outside local and test environments."
+            )
+        if self.app_env not in {"local", "test"} and len(self.stream_signing_secret.encode()) < 32:
+            raise ValueError(
+                "STREAM_SIGNING_SECRET must contain at least 32 bytes outside local and test."
             )
 
 

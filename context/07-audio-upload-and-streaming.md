@@ -74,9 +74,9 @@ Keys include the version, so a re-upload creates new objects; the CDN never serv
 
 ## Authorised playback and signed URLs
 `GET /songs/{id}/stream` returns a master manifest URL carrying a short-lived token. An HLS player requests many relative URLs (variant playlists, init, segments), so the token must cover a **path prefix**, not a single object:
-- Production: CDN signed cookies or a signed policy URL with a wildcard resource covering `media/{song_id}/v{version}/aac/*` (e.g. CloudFront).
-- Local: an edge validation step in front of MinIO (HMAC token in the path, expiry checked at the edge) added in T18, because MinIO presigned URLs are per object and cannot authorise relative segment requests.
-- The signer is behind a `StreamSigner` interface; the token binds path prefix + expiry (5 min) and is re-issued by the client before expiry (player refreshes the manifest URL; segments continue under a valid cookie/token).
+- Production: CDN signed cookies or a signed policy URL with a wildcard resource covering `media/{song_id}/v{version}/aac/*` (e.g. CloudFront with Origin Access Control to private S3, plus tier enforcement via CloudFront Functions or per-tier policies; see `infra/edge/README.md`).
+- Local: `infra/edge/edge_proxy.py` (`edge` service on port 9080) validates the HMAC-SHA256 prefix token (`v1.<exp>.<max_kbps>.<sig>`), rejects expired/tampered/over-cap requests with `403`, strips rendition entries above `max_kbps` from `master.m3u8`, and proxies requests to private MinIO using AWS SigV4.
+- The signer sits behind the `StreamSigner` Protocol (`HmacEdgeStreamSigner` locally); tokens bind `prefix` + `max_quality_kbps` + expiry (5 min), are redacted in logs, and are re-issued by the client before expiry.
 This keeps all segment bytes off FastAPI (ADR-009).
 
 ## Adaptive bitrate

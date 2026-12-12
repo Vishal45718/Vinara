@@ -13,7 +13,11 @@ def test_production_disables_docs() -> None:
     from app.main import create_app
 
     app = create_app(
-        Settings(app_env="production", jwt_secret_key="non-placeholder-test-secret-32-bytes")
+        Settings(
+            app_env="production",
+            jwt_secret_key="non-placeholder-test-secret-32-bytes",
+            stream_signing_secret="non-placeholder-stream-secret-32-bytes",
+        )
     )
     assert app.docs_url is None
     assert app.openapi_url is None

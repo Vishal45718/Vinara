@@ -124,7 +124,15 @@ def test_require_role_rejects_wrong_role(db_client: TestClient) -> None:
 
 
 def test_production_rejects_placeholder_secret() -> None:
-    with pytest.raises(ValueError, match="JWT_SECRET_KEY"):
-        from app.main import create_app
+    from app.main import create_app
 
+    with pytest.raises(ValueError, match="JWT_SECRET_KEY"):
         create_app(Settings(app_env="production"))
+
+    with pytest.raises(ValueError, match="STREAM_SIGNING_SECRET"):
+        create_app(
+            Settings(
+                app_env="production",
+                jwt_secret_key="non-placeholder-jwt-secret-32-bytes!",
+            )
+        )

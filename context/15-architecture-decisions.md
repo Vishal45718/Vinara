@@ -33,8 +33,8 @@ Keys contain `song_id` and `v{version}`; objects are never overwritten. Playlist
 
 ### ADR-009 — Path-prefix tokens for segment authorisation (Accepted; implemented in T18)
 **Context:** HLS clients fetch many relative URLs; per-object presigned URLs cannot authorise them without rewriting manifests per request, and proxying segments through FastAPI is forbidden.
-**Decision:** The API issues a short-lived token scoped to `media/{song_id}/v{version}/aac/*`. Production: CDN signed cookies/policy. Local: an edge validation proxy in front of MinIO. Behind a `StreamSigner` interface.
-**Consequences:** Needs an extra local service (added in T18). Playlists remain cacheable by the CDN because they are identical for all users (authorisation happens at the edge).
+**Decision:** The API (`GET /songs/{id}/stream`) issues a short-lived HMAC-SHA256 token bound to `media/{song_id}/v{version}/aac/`, expiry, and `max_quality_kbps`. Production: CloudFront signed cookies/wildcard policy with private S3 OAC (see `infra/edge/README.md`). Local: `infra/edge` validation proxy (`edge` service in `docker-compose.yml`) that checks HMAC + expiry + bitrate cap, filters `master.m3u8` tiers above `max_quality_kbps`, and signs origin fetches to private MinIO with SigV4. Behind the `StreamSigner` Protocol.
+**Consequences:** Adds the local `edge` service in `docker-compose.yml` (`CDN_BASE_URL`, `STREAM_SIGNING_SECRET`); FastAPI carries zero audio bytes while media buckets remain private.
 
 ### ADR-010 — HLS with fMP4/AAC-LC as the adaptive format; Opus optional (Accepted)
 Ogg is not HLS. AAC-LC has universal decode support; fMP4 reduces overhead. Opus ladder deferred (cost: doubles rendition storage; support uneven). See `07`.

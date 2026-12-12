@@ -14,9 +14,10 @@ help: ## Show this help
 env: ## Create .env from .env.example if missing
 	@test -f .env || (cp .env.example .env && echo "Created .env (local placeholders only)")
 
-up: env ## Start PostgreSQL, Redis, MinIO
+up: env ## Start PostgreSQL, Redis, MinIO, edge proxy
 	$(COMPOSE) up -d --wait postgres redis minio
 	$(COMPOSE) run --rm minio-init
+	$(COMPOSE) up -d --wait edge
 
 down: ## Stop local infrastructure (keeps volumes)
 	$(COMPOSE) down

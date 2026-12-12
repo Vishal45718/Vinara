@@ -77,7 +77,7 @@ Paginated active `READY` songs where `artist_id` is credited (`{ "items": [SongP
 ```
 `status`, `status_reason`, and non-READY songs are visible only to the owning artist and admins (`SongOwnerDetailRead`); others get 404 `song_not_found`. Soft-deleted songs return 404 for everyone. `liked` defaults to `false` until T28; `album.cover_url` is `null` until T11+.
 ### GET /songs/{song_id}/stream?quality=auto
-Authorised playback. Response headers: `Cache-Control: private, no-store`.
+Authorised playback (authenticated `listener|artist|admin`; `401 invalid_token` when unauthenticated). Response headers: `Cache-Control: private, no-store`.
 ```json
 { "song_id": "…", "version": 2, "protocol": "hls",
   "manifest_url": "https://cdn.example.com/s/<token>/media/<song_id>/v2/aac/master.m3u8",
@@ -85,7 +85,7 @@ Authorised playback. Response headers: `Cache-Control: private, no-store`.
   "qualities": [ {"bitrate_kbps":64}, {"bitrate_kbps":128}, {"bitrate_kbps":320} ],
   "max_quality_kbps": 320 }
 ```
-`quality` caps the master playlist offered (`auto` = all allowed by entitlement). 404 song not found/not ready; 403 `quality_not_allowed`; 409 `song_not_ready`.
+`quality` (`auto|64|128|320`) caps the master playlist offered (`auto` = highest allowed by user preference and entitlement ceiling; standard accounts cap at 128 kbps while `admin` or `preferences.plan == "premium"` / `preferences.premium == true` unlock 320 kbps). Returns `404 song_not_found` for missing or soft-deleted songs, `409 song_not_ready` when an active song is not `READY` or lacks validated playable renditions, and `403 quality_not_allowed` when requesting a quality above the account entitlement ceiling.
 ### GET /artists/{artist_id} → 200
 Public artist profile (hides private owner and internal storage-key fields):
 ```json

@@ -82,6 +82,10 @@ class CatalogueService:
         self._require_owner(song, actor_user_id)
         return song
 
+    def get_active_song_or_raise(self, song_id: UUID) -> Song:
+        """Public inter-module helper: return non-deleted Song or raise 404 `song_not_found`."""
+        return self._get_active_song(song_id)
+
     def get_song_for_processing(self, song_id: UUID, *, for_update: bool = False) -> Song | None:
         """Public inter-module helper for worker tasks (returns active song or None)."""
         return self._repo.get_active_song(song_id, for_update=for_update)

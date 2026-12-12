@@ -10,13 +10,21 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.errors import ConflictError, DomainError, NotFoundError
-from app.db.enums import SongAssetStatus, SongStatus, UserRole
+from app.db.enums import (
+    SongAssetStatus,
+    SongStatus,
+    SongVariantCodec,
+    SongVariantContainer,
+    SongVariantStatus,
+    UserRole,
+)
 from app.modules.catalogue.schemas import SongCreate
 from app.modules.catalogue.service import CatalogueService
 from app.modules.uploads.models import SongAsset
 from app.modules.uploads.queue import ProcessingQueue
-from app.modules.uploads.repository import SongAssetRepository
+from app.modules.uploads.repository import SongAssetRepository, SongVariantRepository
 from app.modules.uploads.schemas import (
+    PlayableAssetInfo,
     PresignedUploadInstruction,
     UploadCompleteRequest,
     UploadCompleteResponse,
@@ -65,7 +73,7 @@ class UploadService:
     def __init__(
         self,
         session: Session,
-        storage: ObjectStorage,
+        storage: ObjectStorage | None = None,
         settings: Settings | None = None,
         queue: ProcessingQueue | None = None,
     ) -> None:
@@ -74,7 +82,38 @@ class UploadService:
         self._settings = settings or get_settings()
         self._queue = queue
         self._assets = SongAssetRepository(session)
+        self._variants = SongVariantRepository(session)
         self._catalogue = CatalogueService(session)
+
+    def get_playable_asset(self, song_id: UUID, asset_id: UUID) -> PlayableAssetInfo | None:
+        """Public inter-module read helper returning asset version and READY HLS bitrates."""
+        asset = self._assets.get_by_id(asset_id)
+        if asset is None or asset.song_id != song_id:
+            return None
+        variants = self._variants.list_for_asset(asset.id)
+        ready_bitrates = tuple(
+            sorted(
+                {
+                    variant.bitrate_kbps
+                    for variant in variants
+                    if variant.status is SongVariantStatus.READY
+                    and variant.codec is SongVariantCodec.AAC
+                    and variant.container is SongVariantContainer.HLS_FMP4
+                }
+            )
+        )
+        return PlayableAssetInfo(
+            asset_id=asset.id,
+            version=asset.version,
+            status=asset.status,
+            master_manifest_key=asset.master_manifest_key,
+            ready_bitrates_kbps=ready_bitrates,
+        )
+
+    def _require_storage(self) -> ObjectStorage:
+        if self._storage is None:
+            raise RuntimeError("ObjectStorage is required for this upload operation.")
+        return self._storage
 
     def init_upload(self, actor_user_id: UUID, data: UploadInitRequest) -> UploadInitResponse:
         """Create a draft song (or add a version) and return a presigned direct-to-S3 PUT."""
@@ -130,7 +169,7 @@ class UploadService:
             raise
 
         try:
-            presigned = self._storage.presign_upload(
+            presigned = self._require_storage().presign_upload(
                 bucket=asset.bucket,
                 key=asset.storage_key,
                 content_type=clean_content_type,
@@ -182,7 +221,7 @@ class UploadService:
         next_asset = next_asset_status(asset.status, AssetTransition.UPLOAD_COMPLETE)
         next_song = next_song_status(song.status, SongTransition.UPLOAD_COMPLETE)
 
-        info = self._storage.head(bucket=asset.bucket, key=asset.storage_key)
+        info = self._require_storage().head(bucket=asset.bucket, key=asset.storage_key)
         if info is None:
             raise ConflictError(
                 "Uploaded object was not found in storage.",

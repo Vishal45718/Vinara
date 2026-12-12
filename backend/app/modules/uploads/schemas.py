@@ -15,7 +15,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.db.enums import SongStatus
+from app.db.enums import SongAssetStatus, SongStatus
 from app.modules.catalogue.schemas import (
     DiscNumber,
     SongCreditInput,
@@ -105,3 +105,11 @@ class UploadRetryResponse(BaseModel):
     song_id: UUID
     asset_id: UUID
     status: SongStatus
+
+
+class PlayableAssetInfo(BaseModel):
+    asset_id: UUID
+    version: int
+    status: SongAssetStatus
+    master_manifest_key: str | None
+    ready_bitrates_kbps: tuple[int, ...]
