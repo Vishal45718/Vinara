@@ -6,7 +6,7 @@ export type HlsPlaybackCallbacks = {
 };
 
 export type HlsPlaybackAdapter = {
-  setMaxBitrateCap: (maxBitrateKbps: number) => void;
+  ready: Promise<void>;
   destroy: () => void;
 };
 
@@ -32,6 +32,13 @@ export function attachHlsJs(
   let networkRecoveries = 0;
   let mediaRecoveries = 0;
   let destroyed = false;
+  let resolveReady: () => void = () => undefined;
+  let rejectReady: (error: Error) => void = () => undefined;
+  let readySettled = false;
+  const ready = new Promise<void>((resolve, reject) => {
+    resolveReady = resolve;
+    rejectReady = reject;
+  });
 
   const applyCap = (capKbps: number) => {
     const eligibleLevels = hls.levels
@@ -45,7 +52,11 @@ export function attachHlsJs(
   };
 
   hls.on(Events.MEDIA_ATTACHED, () => hls.loadSource(manifestUrl));
-  hls.on(Events.MANIFEST_PARSED, () => applyCap(maxBitrateKbps));
+  hls.on(Events.MANIFEST_PARSED, () => {
+    applyCap(maxBitrateKbps);
+    readySettled = true;
+    resolveReady();
+  });
   hls.on(Events.LEVEL_SWITCHED, (_event, data) => {
     const level = hls.levels[data.level];
     callbacks.onBitrateChange(level ? Math.round(level.bitrate / 1000) : null);
@@ -62,15 +73,23 @@ export function attachHlsJs(
       hls.recoverMediaError();
       return;
     }
+    if (!readySettled) {
+      readySettled = true;
+      rejectReady(new Error("The HLS manifest could not be loaded."));
+    }
     callbacks.onError("The HLS stream could not be recovered.");
   });
 
   hls.attachMedia(media);
 
   return {
-    setMaxBitrateCap: (capKbps) => applyCap(capKbps),
+    ready,
     destroy: () => {
       destroyed = true;
+      if (!readySettled) {
+        readySettled = true;
+        rejectReady(new Error("HLS playback was cancelled."));
+      }
       callbacks.onBitrateChange(null);
       hls.destroy();
     },
