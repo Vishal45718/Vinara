@@ -23,7 +23,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T12 | Presigned upload init | 3 | [x] |
 | T13 | Upload completion and processing state machine | 3 | [x] |
 | T14 | Celery worker foundation | 3 | [x] |
-| T15 | Audio probing and validation task | 3 | [ ] |
+| T15 | Audio probing and validation task | 3 | [x] |
 | T16 | FFmpeg AAC renditions as HLS (fMP4) | 3 | [ ] |
 | T17 | Manifests, rendition persistence, failure handling, cleanup | 3 | [ ] |
 | T18 | Authorised streaming: signed manifest URLs | 4 | [ ] |
@@ -177,7 +177,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make up && make backend-check`; run `make worker` and send the stub task; `pytest -m "db and redis"`.
 - **Acceptance:** upload-complete enqueues on the `transcode` queue; the worker consumes it; failed tasks retry with backoff; worker survives Redis restart.
 
-### T15 — Audio probing and validation task  [ ]
+### T15 — Audio probing and validation task  [x]
 - **Objective:** Validate uploads with ffprobe.
 - **Files:** `B/modules/uploads/{probe,processing}.py`, `B/worker/tasks.py`, tests.
 - **Depends on:** T14, T11.
