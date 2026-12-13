@@ -16,6 +16,7 @@ from sqlalchemy import (
     String,
     text,
 )
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -61,6 +62,7 @@ class Song(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     play_count: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    search_vector: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)
 
     __table_args__ = (
         CheckConstraint("length(btrim(title)) > 0", name="title_not_blank"),

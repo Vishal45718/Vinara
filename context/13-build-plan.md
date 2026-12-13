@@ -33,7 +33,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T22 | Play rollups and artist royalty analytics | 4 | [ ] |
 | T23 | Search abstraction and PostgreSQL search | 5 | [ ] |
 | T24 | Trending songs | 5 | [ ] |
-| T25 | Artist and album discovery | 5 | [ ] |
+| T25 | Artist and album discovery | 5 | [x] |
 | T26 | Playlist CRUD | 6 | [ ] |
 | T27 | Playlist song management | 6 | [ ] |
 | T28 | Liked songs | 6 | [ ] |
@@ -247,7 +247,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 ---
 # Phase 5 — Search and discovery
 
-### T23 — Search abstraction and PostgreSQL search  [ ]
+### T23 — Search abstraction and PostgreSQL search  [x]
 - **Objective:** `GET /search` via `SearchBackend`.
 - **Files:** `B/modules/search/{service,router,schemas}.py`, `B/platform/search/postgres.py`, migrations (tsvector, `pg_trgm`, indexes), tests.
 - **Depends on:** T09.
@@ -255,7 +255,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check && pytest -m db`.
 - **Acceptance:** typo-tolerant artist search; results exclude non-READY; documented index usage; interface supports a future OpenSearch implementation (a contract test suite any backend must pass).
 
-### T24 — Trending songs  [ ]
+### T24 — Trending songs  [x]
 - **Objective:** `GET /trending`.
 - **Files:** `B/modules/analytics/trending.py`, router, tests.
 - **Depends on:** T22.
@@ -263,7 +263,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check`.
 - **Acceptance:** ranking matches fixture data; cache hit path tested; empty-data fallback works.
 
-### T25 — Artist and album discovery  [ ]
+### T25 — Artist and album discovery  [x]
 - **Objective:** Discovery endpoints (new releases, artist top songs, related albums).
 - **Files:** catalogue router/service, tests, `context/06` update.
 - **Depends on:** T24.

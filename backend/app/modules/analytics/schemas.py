@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -61,3 +61,19 @@ class ArtistAnalyticsResponse(BaseModel):
     total_valid_plays: int
     daily: list[DailyPlayPoint]
     top_songs: list[TopSongPlayItem]
+
+
+TrendingWindow = Literal["1d", "7d", "30d"]
+
+
+class TrendingSongItem(BaseModel):
+    song_id: uuid.UUID
+    title: str
+    duration_ms: int | None
+    valid_plays: int
+    artist_names: list[str] = Field(default_factory=list)
+
+
+class TrendingResponse(BaseModel):
+    window: TrendingWindow
+    songs: list[TrendingSongItem]

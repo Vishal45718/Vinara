@@ -24,6 +24,10 @@ from app.modules.catalogue.schemas import (
     AlbumPublicRead,
     AlbumSongRead,
     ArtistDashboardSongRead,
+    ArtistTopSongsResponse,
+    DiscoveryArtistSummary,
+    NewReleaseAlbumRead,
+    RelatedAlbumsResponse,
     SongAlbumSummary,
     SongArtistSummary,
     SongCreate,
@@ -276,6 +280,74 @@ class CatalogueService:
             cover_url=None,
             songs=album_songs,
         )
+
+    def list_new_releases(
+        self,
+        *,
+        limit: int = DEFAULT_PAGE_LIMIT,
+        cursor: str | None = None,
+    ) -> CursorPage[NewReleaseAlbumRead]:
+        """Return cursor-paginated albums that have at least one active READY song."""
+        decoded_cursor = decode_timestamp_id_cursor(cursor) if cursor is not None else None
+        ready_album_ids = self._repo.list_ready_album_ids()
+        rows = self._artists.list_ready_albums(
+            ready_album_ids,
+            limit=limit,
+            cursor=decoded_cursor,
+        )
+        page_rows, next_cursor = paginate_items(
+            rows,
+            limit=limit,
+            cursor_for=lambda album: encode_timestamp_id_cursor(album.created_at, album.id),
+        )
+        artists_by_id = self._artists.get_public_profiles({album.artist_id for album in page_rows})
+        items = [
+            NewReleaseAlbumRead(
+                id=album.id,
+                title=album.title,
+                album_type=album.album_type,
+                release_date=album.release_date,
+                cover_url=None,
+                artist=DiscoveryArtistSummary(
+                    id=album.artist_id,
+                    name=artists_by_id[album.artist_id].name
+                    if album.artist_id in artists_by_id
+                    else "Unknown Artist",
+                ),
+            )
+            for album in page_rows
+        ]
+        return CursorPage(items=items, next_cursor=next_cursor)
+
+    def list_artist_top_songs(self, artist_id: UUID, *, limit: int = 10) -> ArtistTopSongsResponse:
+        """Return top active READY songs for `artist_id`, ordered by play_count DESC."""
+        self._artists.get_public_profile(artist_id)
+        songs = self._repo.list_artist_top_songs(artist_id, limit=limit)
+        return ArtistTopSongsResponse(items=self._build_song_dtos(songs))
+
+    def list_related_albums(self, album_id: UUID, *, limit: int = 10) -> RelatedAlbumsResponse:
+        """Return related albums by the same artist that have at least one active READY song."""
+        album = self._artists.get_album(album_id)
+        ready_album_ids = self._repo.list_ready_album_ids()
+        related = self._artists.list_related_albums(
+            artist_id=album.artist_id,
+            exclude_album_id=album.id,
+            ready_album_ids=ready_album_ids,
+            limit=limit,
+        )
+        artist = self._artists.get_public_profile(album.artist_id)
+        items = [
+            NewReleaseAlbumRead(
+                id=item.id,
+                title=item.title,
+                album_type=item.album_type,
+                release_date=item.release_date,
+                cover_url=None,
+                artist=DiscoveryArtistSummary(id=artist.id, name=artist.name),
+            )
+            for item in related
+        ]
+        return RelatedAlbumsResponse(items=items)
 
     def _build_song_dtos(self, songs: list[Song]) -> list[SongPublicRead]:
         if not songs:

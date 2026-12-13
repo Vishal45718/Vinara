@@ -204,3 +204,33 @@ class AlbumPublicRead(BaseModel):
     release_date: date | None
     cover_url: str | None = None
     songs: list[AlbumSongRead] = Field(default_factory=list)
+
+
+class DiscoveryArtistSummary(BaseModel):
+    """Minimal artist summary embedded in discovery album responses."""
+
+    id: UUID
+    name: str
+
+
+class NewReleaseAlbumRead(BaseModel):
+    """Public album summary for new releases and related albums."""
+
+    id: UUID
+    title: str
+    album_type: AlbumType
+    release_date: date | None
+    cover_url: str | None = None
+    artist: DiscoveryArtistSummary
+
+
+class ArtistTopSongsResponse(BaseModel):
+    """Top songs for an artist."""
+
+    items: list[SongPublicRead]
+
+
+class RelatedAlbumsResponse(BaseModel):
+    """Related albums for a given album."""
+
+    items: list[NewReleaseAlbumRead]

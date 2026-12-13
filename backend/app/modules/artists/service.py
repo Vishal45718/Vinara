@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Collection
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
@@ -231,6 +232,30 @@ class ArtistService:
         if self._albums.has_songs(album_id):
             raise ConflictError("An album with songs cannot be deleted.", code="album_not_empty")
         self._albums.delete(album)
+
+    def list_ready_albums(
+        self,
+        ready_album_ids: set[UUID],
+        *,
+        limit: int,
+        cursor: tuple[datetime, UUID] | None = None,
+    ) -> list[Album]:
+        return self._albums.list_ready_albums(ready_album_ids, limit=limit, cursor=cursor)
+
+    def list_related_albums(
+        self,
+        *,
+        artist_id: UUID,
+        exclude_album_id: UUID,
+        ready_album_ids: set[UUID],
+        limit: int,
+    ) -> list[Album]:
+        return self._albums.list_related_albums(
+            artist_id=artist_id,
+            exclude_album_id=exclude_album_id,
+            ready_album_ids=ready_album_ids,
+            limit=limit,
+        )
         self._session.commit()
 
     def _owned_album(self, album_id: UUID, owner_user_id: UUID) -> Album:

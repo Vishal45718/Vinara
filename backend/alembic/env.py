@@ -33,7 +33,12 @@ def run_migrations_offline() -> None:
 
 
 def _include_name(name: str | None, type_: str, parent_names: dict[str, str | None]) -> bool:
-    return not (type_ == "table" and name is not None and name.startswith("playback_events_"))
+    if type_ == "table" and name is not None and name.startswith("playback_events_"):
+        return False
+    return not (
+        type_ == "index"
+        and name in {"ix_songs_search_vector", "ix_artists_name_trgm", "ix_albums_title_trgm"}
+    )
 
 
 def run_migrations_online() -> None:

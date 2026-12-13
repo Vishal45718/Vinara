@@ -89,3 +89,45 @@ class AlbumRepository:
     def delete(self, album: Album) -> None:
         self._session.delete(album)
         self._session.flush()
+
+    def list_ready_albums(
+        self,
+        ready_album_ids: set[UUID],
+        *,
+        limit: int,
+        cursor: tuple[datetime, UUID] | None = None,
+    ) -> list[Album]:
+        if not ready_album_ids:
+            return []
+        statement = select(Album).where(Album.id.in_(ready_album_ids))
+        if cursor is not None:
+            cursor_created_at, cursor_id = cursor
+            statement = statement.where(
+                tuple_(Album.created_at, Album.id) < (cursor_created_at, cursor_id)
+            )
+        statement = statement.order_by(Album.created_at.desc(), Album.id.desc()).limit(limit + 1)
+        return list(self._session.scalars(statement).all())
+
+    def list_related_albums(
+        self,
+        *,
+        artist_id: UUID,
+        exclude_album_id: UUID,
+        ready_album_ids: set[UUID],
+        limit: int,
+    ) -> list[Album]:
+        if not ready_album_ids:
+            return []
+        statement = (
+            select(Album)
+            .where(
+                Album.artist_id == artist_id,
+                Album.id != exclude_album_id,
+                Album.id.in_(ready_album_ids),
+            )
+            .order_by(
+                Album.release_date.desc().nulls_last(), Album.created_at.desc(), Album.id.desc()
+            )
+            .limit(limit)
+        )
+        return list(self._session.scalars(statement).all())

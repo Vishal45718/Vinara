@@ -14,6 +14,9 @@ from app.modules.auth.deps import get_optional_current_user, require_role
 from app.modules.catalogue.schemas import (
     AlbumPublicRead,
     ArtistDashboardSongRead,
+    ArtistTopSongsResponse,
+    NewReleaseAlbumRead,
+    RelatedAlbumsResponse,
     SongCreditRead,
     SongMetadataRead,
     SongOwnerDetailRead,
@@ -26,6 +29,7 @@ from app.modules.users.models import User
 router = APIRouter(prefix="/songs", tags=["songs"])
 artists_songs_router = APIRouter(prefix="/artists", tags=["catalogue"])
 albums_router = APIRouter(prefix="/albums", tags=["albums"])
+discover_router = APIRouter(prefix="/discover", tags=["discover"])
 
 _OPTIONAL_USER = Depends(get_optional_current_user)
 _ARTIST = Depends(require_role(UserRole.ARTIST))
@@ -103,3 +107,39 @@ def list_artist_songs(
 def get_public_album(album_id: UUID, db: DbSession) -> AlbumPublicRead:
     """Public. Returns album metadata and ordered active READY tracks."""
     return CatalogueService(db).get_public_album(album_id)
+
+
+@artists_songs_router.get("/{artist_id}/top-songs", response_model=ArtistTopSongsResponse)
+def list_artist_top_songs(
+    artist_id: UUID,
+    db: DbSession,
+    response: Response,
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+) -> ArtistTopSongsResponse:
+    """Public. Returns top active READY songs for `artist_id` ordered by play count."""
+    response.headers["Cache-Control"] = "public, max-age=60"
+    return CatalogueService(db).list_artist_top_songs(artist_id, limit=limit)
+
+
+@albums_router.get("/{album_id}/related", response_model=RelatedAlbumsResponse)
+def list_related_albums(
+    album_id: UUID,
+    db: DbSession,
+    response: Response,
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+) -> RelatedAlbumsResponse:
+    """Public. Returns related albums by the same artist with at least one active READY song."""
+    response.headers["Cache-Control"] = "public, max-age=60"
+    return CatalogueService(db).list_related_albums(album_id, limit=limit)
+
+
+@discover_router.get("/new-releases", response_model=CursorPage[NewReleaseAlbumRead])
+def list_new_releases(
+    db: DbSession,
+    response: Response,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_LIMIT)] = DEFAULT_PAGE_LIMIT,
+    cursor: Annotated[str | None, Query()] = None,
+) -> CursorPage[NewReleaseAlbumRead]:
+    """Public. Returns cursor-paginated albums with at least one active READY song."""
+    response.headers["Cache-Control"] = "public, max-age=60"
+    return CatalogueService(db).list_new_releases(limit=limit, cursor=cursor)

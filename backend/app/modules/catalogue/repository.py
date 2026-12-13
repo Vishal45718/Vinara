@@ -142,6 +142,36 @@ class CatalogueRepository:
     def flush(self) -> None:
         self._session.flush()
 
+    def list_artist_top_songs(self, artist_id: UUID, *, limit: int) -> list[Song]:
+        """Return active READY songs credited to `artist_id`, ordered by play_count DESC."""
+        statement = (
+            select(Song)
+            .join(SongArtist, SongArtist.song_id == Song.id)
+            .where(
+                SongArtist.artist_id == artist_id,
+                Song.status == SongStatus.READY,
+                Song.deleted_at.is_(None),
+            )
+            .order_by(Song.play_count.desc(), Song.created_at.desc(), Song.id.desc())
+            .limit(limit)
+        )
+        return list(self._session.scalars(statement).all())
+
+    def list_ready_album_ids(self) -> set[UUID]:
+        """Return album IDs that have at least one active READY song."""
+        statement = (
+            select(Song.album_id)
+            .where(
+                Song.album_id.is_not(None),
+                Song.status == SongStatus.READY,
+                Song.deleted_at.is_(None),
+            )
+            .distinct()
+        )
+        return {
+            album_id for album_id in self._session.scalars(statement).all() if album_id is not None
+        }
+
     def _insert_credits(self, song_id: UUID, credits: list[SongCreditInput]) -> None:
         self._session.add_all(
             [

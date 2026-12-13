@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     stream_url_ttl_seconds: int = Field(default=300, ge=1)
     streaming_free_max_quality_kbps: int = Field(default=128, ge=1)
     streaming_premium_max_quality_kbps: int = Field(default=320, ge=1)
+    search_backend: Literal["postgres"] = "postgres"
 
     healthcheck_timeout_seconds: float = 2.0
 

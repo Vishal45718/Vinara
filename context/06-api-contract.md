@@ -96,6 +96,15 @@ Public artist profile (hides private owner and internal storage-key fields):
 ### GET /albums/{album_id} → 200
 Public album metadata with ordered active `READY` `songs` (`disc_number ASC, track_number ASC NULLS LAST`). Each song item contains `{ "id", "title", "track_number", "disc_number", "duration_ms", "explicit", "artists", "liked", "play_count" }`. 404 `album_not_found`.
 
+### GET /discover/new-releases?limit=20&cursor= → 200
+Public cursor-paginated albums that have at least one active `READY` song, ordered newest first (`created_at DESC, id DESC`). `limit` 1–100; `Cache-Control: public, max-age=60`. 400 `invalid_cursor` on malformed cursor.
+
+### GET /artists/{artist_id}/top-songs?limit=10 → 200
+Public top active `READY` songs credited to `artist_id`, ordered by `play_count DESC, created_at DESC, id DESC`. `limit` 1–50; `Cache-Control: public, max-age=60`. 404 `artist_not_found`.
+
+### GET /albums/{album_id}/related?limit=10 → 200
+Public related albums by the same artist that have at least one active `READY` song (excluding `album_id`), ordered by `release_date DESC NULLS LAST, created_at DESC, id DESC`. `limit` 1–50; `Cache-Control: public, max-age=60`. 404 `album_not_found`.
+
 ### Album management (artist role)
 `POST /albums` creates an album for the caller's artist profile. Request fields: `title` (required),
 `album_type` (`album|single|ep|compilation`, default `album`), and optional nullable `release_date`
