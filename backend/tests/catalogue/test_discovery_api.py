@@ -16,7 +16,7 @@ from app.modules.catalogue.schemas import (
     NewReleaseAlbumRead,
     RelatedAlbumsResponse,
 )
-from tests.support.factories import make_album, make_artist, make_song, make_user
+from tests.support.factories import credit, make_album, make_artist, make_song, make_user
 
 
 def test_discovery_schemas_serialize_cleanly() -> None:
@@ -37,50 +37,50 @@ def test_discovery_schemas_serialize_cleanly() -> None:
 
 @pytest.mark.db
 def test_new_releases_filters_non_ready_and_paginates(
-    client: TestClient,
+    db_client: TestClient,
     db_session: Session,
 ) -> None:
     user = make_user(db_session, email="disc-nr@example.com")
-    artist = make_artist(db_session, user_id=user.id, name="Nova")
-    album_ready_1 = make_album(db_session, artist_id=artist.id, title="Ready One")
-    album_ready_2 = make_album(db_session, artist_id=artist.id, title="Ready Two")
-    album_empty = make_album(db_session, artist_id=artist.id, title="Empty Album")
-    album_processing = make_album(db_session, artist_id=artist.id, title="Processing Album")
+    artist = make_artist(db_session, owner=user, name="Nova")
+    album_ready_1 = make_album(db_session, artist, title="Ready One")
+    album_ready_2 = make_album(db_session, artist, title="Ready Two")
+    album_empty = make_album(db_session, artist, title="Empty Album")
+    album_processing = make_album(db_session, artist, title="Processing Album")
 
-    make_song(
+    song_1 = make_song(
         db_session,
-        uploader_user_id=user.id,
-        artist_id=artist.id,
+        user,
         album_id=album_ready_1.id,
         title="Song 1",
         status=SongStatus.READY,
     )
-    make_song(
+    credit(db_session, song_1, artist)
+    song_2 = make_song(
         db_session,
-        uploader_user_id=user.id,
-        artist_id=artist.id,
+        user,
         album_id=album_ready_2.id,
         title="Song 2",
         status=SongStatus.READY,
     )
-    make_song(
+    credit(db_session, song_2, artist)
+    song_processing = make_song(
         db_session,
-        uploader_user_id=user.id,
-        artist_id=artist.id,
+        user,
         album_id=album_processing.id,
         title="Song Proc",
         status=SongStatus.PROCESSING,
     )
+    credit(db_session, song_processing, artist)
     db_session.commit()
 
-    page_1 = client.get("/api/v1/discover/new-releases", params={"limit": 1})
+    page_1 = db_client.get("/api/v1/discover/new-releases", params={"limit": 1})
     assert page_1.status_code == 200
     assert page_1.headers["Cache-Control"] == "public, max-age=60"
     body_1 = page_1.json()
     assert len(body_1["items"]) == 1
     assert body_1["next_cursor"] is not None
 
-    page_2 = client.get(
+    page_2 = db_client.get(
         "/api/v1/discover/new-releases",
         params={"limit": 1, "cursor": body_1["next_cursor"]},
     )
@@ -92,98 +92,98 @@ def test_new_releases_filters_non_ready_and_paginates(
     assert str(album_empty.id) not in returned_ids
     assert str(album_processing.id) not in returned_ids
 
-    bad_cursor = client.get("/api/v1/discover/new-releases", params={"cursor": "not-valid"})
+    bad_cursor = db_client.get("/api/v1/discover/new-releases", params={"cursor": "not-valid"})
     assert bad_cursor.status_code == 400
     assert bad_cursor.json()["error"]["code"] == "invalid_cursor"
 
 
 @pytest.mark.db
 def test_artist_top_songs_orders_by_play_count_and_filters_non_ready(
-    client: TestClient,
+    db_client: TestClient,
     db_session: Session,
 ) -> None:
     user = make_user(db_session, email="disc-top@example.com")
-    artist = make_artist(db_session, user_id=user.id, name="Aurora")
+    artist = make_artist(db_session, owner=user, name="Aurora")
     low = make_song(
         db_session,
-        uploader_user_id=user.id,
-        artist_id=artist.id,
+        user,
         title="Low Plays",
         status=SongStatus.READY,
         play_count=5,
     )
+    credit(db_session, low, artist)
     high = make_song(
         db_session,
-        uploader_user_id=user.id,
-        artist_id=artist.id,
+        user,
         title="High Plays",
         status=SongStatus.READY,
         play_count=100,
     )
-    make_song(
+    credit(db_session, high, artist)
+    unpublished = make_song(
         db_session,
-        uploader_user_id=user.id,
-        artist_id=artist.id,
+        user,
         title="Unpublished",
         status=SongStatus.UPLOADING,
         play_count=999,
     )
+    credit(db_session, unpublished, artist)
     db_session.commit()
 
-    resp = client.get(f"/api/v1/artists/{artist.id}/top-songs", params={"limit": 10})
+    resp = db_client.get(f"/api/v1/artists/{artist.id}/top-songs", params={"limit": 10})
     assert resp.status_code == 200
     assert resp.headers["Cache-Control"] == "public, max-age=60"
     items = resp.json()["items"]
     assert [item["id"] for item in items] == [str(high.id), str(low.id)]
 
-    missing = client.get(f"/api/v1/artists/{uuid4()}/top-songs")
+    missing = db_client.get(f"/api/v1/artists/{uuid4()}/top-songs")
     assert missing.status_code == 404
     assert missing.json()["error"]["code"] == "artist_not_found"
 
 
 @pytest.mark.db
 def test_related_albums_excludes_self_and_non_ready(
-    client: TestClient,
+    db_client: TestClient,
     db_session: Session,
 ) -> None:
     user = make_user(db_session, email="disc-rel@example.com")
-    artist = make_artist(db_session, user_id=user.id, name="Echo")
-    current = make_album(db_session, artist_id=artist.id, title="Current")
-    sibling = make_album(db_session, artist_id=artist.id, title="Sibling")
-    draft_album = make_album(db_session, artist_id=artist.id, title="Draft")
+    artist = make_artist(db_session, owner=user, name="Echo")
+    current = make_album(db_session, artist, title="Current")
+    sibling = make_album(db_session, artist, title="Sibling")
+    draft_album = make_album(db_session, artist, title="Draft")
 
-    make_song(
+    current_song = make_song(
         db_session,
-        uploader_user_id=user.id,
-        artist_id=artist.id,
+        user,
         album_id=current.id,
         title="Track 1",
         status=SongStatus.READY,
     )
-    make_song(
+    credit(db_session, current_song, artist)
+    sibling_song = make_song(
         db_session,
-        uploader_user_id=user.id,
-        artist_id=artist.id,
+        user,
         album_id=sibling.id,
         title="Track 2",
         status=SongStatus.READY,
     )
-    make_song(
+    credit(db_session, sibling_song, artist)
+    draft_song = make_song(
         db_session,
-        uploader_user_id=user.id,
-        artist_id=artist.id,
+        user,
         album_id=draft_album.id,
         title="Track 3",
         status=SongStatus.FAILED,
     )
+    credit(db_session, draft_song, artist)
     db_session.commit()
 
-    resp = client.get(f"/api/v1/albums/{current.id}/related", params={"limit": 10})
+    resp = db_client.get(f"/api/v1/albums/{current.id}/related", params={"limit": 10})
     assert resp.status_code == 200
     assert resp.headers["Cache-Control"] == "public, max-age=60"
     items = resp.json()["items"]
     assert [item["id"] for item in items] == [str(sibling.id)]
 
-    missing = client.get(f"/api/v1/albums/{uuid4()}/related")
+    missing = db_client.get(f"/api/v1/albums/{uuid4()}/related")
     assert missing.status_code == 404
     assert missing.json()["error"]["code"] == "album_not_found"

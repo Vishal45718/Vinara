@@ -15,6 +15,9 @@ from app.modules.playlists.schemas import (
     PlaylistDetailRead,
     PlaylistRead,
     PlaylistReplace,
+    PlaylistSongAdd,
+    PlaylistSongMove,
+    PlaylistSongRead,
 )
 from app.modules.playlists.service import PlaylistService
 from app.modules.users.models import User
@@ -74,3 +77,42 @@ def delete_playlist(
     """Authenticated owner only. Cascades dependent playlist-song rows."""
     PlaylistService(db).delete(playlist_id, user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{playlist_id}/songs",
+    response_model=PlaylistSongRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_song_to_playlist(
+    playlist_id: UUID,
+    body: PlaylistSongAdd,
+    db: DbSession,
+    user: Annotated[User, Depends(get_current_user)],
+) -> PlaylistSongRead:
+    """Authenticated owner only. Adds an active READY song at the requested zero-based position."""
+    return PlaylistService(db).add_song(playlist_id, user.id, body)
+
+
+@router.delete("/{playlist_id}/songs/{song_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_song_from_playlist(
+    playlist_id: UUID,
+    song_id: UUID,
+    db: DbSession,
+    user: Annotated[User, Depends(get_current_user)],
+) -> Response:
+    """Authenticated owner only. Removes a song and closes the resulting position gap."""
+    PlaylistService(db).remove_song(playlist_id, song_id, user.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.patch("/{playlist_id}/songs/{song_id}", response_model=PlaylistSongRead)
+def move_song_in_playlist(
+    playlist_id: UUID,
+    song_id: UUID,
+    body: PlaylistSongMove,
+    db: DbSession,
+    user: Annotated[User, Depends(get_current_user)],
+) -> PlaylistSongRead:
+    """Authenticated owner only. Moves a song to a zero-based position in the current order."""
+    return PlaylistService(db).move_song(playlist_id, song_id, user.id, body)

@@ -3,13 +3,14 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T26 — Playlist CRUD (implemented after explicit task selection; earlier T19–T24 remain unchecked).
+- **Last completed task:** T27 — Playlist song management (implemented after explicit task selection; earlier T19–T24 remain unchecked).
 - **Next task (exact):** **T19 — Web HLS playback engine (finish browser verification).**
 - Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, and migrations `0001`–`0007` create the core tables, upload/search/analytics tables, and playlists. Authentication, catalogue, upload/streaming, search/discovery, and playlist CRUD modules are implemented. T19's web HLS playback engine is in the working tree; Chromium E2E verification remains pending. Domain and request validation errors map to the JSON error envelope.
 
 ## Completed tasks
 | Task | Date | Summary |
 |---|---|---|
+| T27 | 2026-12-17 | Added playlist song insertion, removal and move endpoints; READY/non-deleted song validation through `CatalogueService`; duplicate, membership, position and 10,000-song-cap errors; parent-row locking with transactional dense position shifts; 15 schema/API tests including dense-order sequences. Fixed stale discovery test fixtures and switched them to `db_client`; full suite passes. |
 | T26 | 2026-12-17 | Playlist models and migration `0007_playlists`; authenticated create/owned cursor list/full replace/delete, public and unlisted reads, private visibility hiding, ownership enforcement, ordered playlist-song reads, 422 validation error envelopes without raw inputs, contract updates, and 10 unit/DB API tests. Focused playlist suite passed; full suite has three unrelated failures in `tests/catalogue/test_discovery_api.py` (invalid `user_id` arguments to `make_artist`). |
 | T25 | 2026-12-12 | `GET /api/v1/discover/new-releases`, `GET /api/v1/artists/{artist_id}/top-songs`, and `GET /api/v1/albums/{album_id}/related` (`catalogue/{schemas,repository,service,router}.py`, `artists/{repository,service}.py`, `api/router.py`), `READY`/non-deleted filtering, `Cache-Control: public, max-age=60`, `06-api-contract.md` updated, and unit/DB-API tests (`test_discovery_api.py`); `ruff`/`mypy` clean and unit test passed (DB/Redis services inactive in environment). |
 |---|---|---|
@@ -391,3 +392,19 @@ Environment note: Docker is unavailable, so PostgreSQL 16.16 was installed with 
 | `TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest -rs` | 384 passed, 4 MinIO-dependent skips, 3 failures in pre-existing `tests/catalogue/test_discovery_api.py`: those tests pass unsupported `user_id` arguments to `make_artist`. PostgreSQL migrations and drift checks passed as part of this run. |
 
 Runtime note: PostgreSQL ran from the existing `sonara-postgres-1` container. Redis-compatible Valkey was already serving port 6379. MinIO was unavailable, so storage integration tests skipped explicitly.
+
+## T27 — files created or modified
+- Modified: `backend/app/modules/playlists/{schemas,repository,service,router}.py`, `backend/tests/playlists/{test_playlist_schemas,test_playlists_api}.py`, `backend/tests/catalogue/test_discovery_api.py`, and `context/{06-api-contract,13-build-plan,14-progress-tracker}.md`.
+- No migration or model change was needed; T26 already defines the deferrable unique position constraint and the playlist/song foreign keys.
+- Discovery test fixes replaced obsolete factory keyword arguments, created song credit rows, and used `db_client` so API requests share the transaction-backed test session.
+
+## T27 — commands executed and results
+| Command | Result |
+|---|---|
+| Environment check (`backend/.venv311/bin/python --version`; PostgreSQL, Redis/Valkey checks) | Passed: Python 3.11.18; PostgreSQL 16.6 healthy at `localhost:5433`; Valkey 9.2.2 returned `PONG` at `localhost:6379`. |
+| `cd backend && .venv311/bin/ruff format --check .` | Passed; 159 files already formatted. |
+| `cd backend && .venv311/bin/ruff check .` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 102 source files. |
+| `TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest -rs` | Passed; 392 passed, 4 MinIO-dependent tests skipped, 1 third-party Starlette deprecation warning. The discovery tests and playlist tests passed in the full run. |
+
+Runtime note: Redis-compatible Valkey was already bound to port 6379; no additional Redis container was needed. MinIO was not available, accounting for the four explicit storage-test skips.

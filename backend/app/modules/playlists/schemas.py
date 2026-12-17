@@ -14,6 +14,7 @@ PlaylistName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
 ]
 PlaylistDescription = Annotated[str, StringConstraints(max_length=1000)]
+PlaylistPosition = Annotated[int, Field(ge=0, le=9_999)]
 
 
 class PlaylistCreate(BaseModel):
@@ -30,6 +31,19 @@ class PlaylistReplace(BaseModel):
     name: PlaylistName
     description: PlaylistDescription | None
     visibility: PlaylistVisibility
+
+
+class PlaylistSongAdd(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    song_id: UUID
+    position: PlaylistPosition | None = None
+
+
+class PlaylistSongMove(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    position: PlaylistPosition
 
 
 class PlaylistRead(BaseModel):

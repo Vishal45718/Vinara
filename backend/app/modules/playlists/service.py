@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -13,8 +14,9 @@ from app.common.pagination import (
     encode_timestamp_id_cursor,
     paginate_items,
 )
-from app.core.errors import NotFoundError, PermissionDeniedError
+from app.core.errors import ConflictError, NotFoundError, PermissionDeniedError
 from app.db.enums import PlaylistVisibility
+from app.modules.catalogue.service import CatalogueService
 from app.modules.playlists.models import Playlist
 from app.modules.playlists.repository import PlaylistRepository
 from app.modules.playlists.schemas import (
@@ -22,8 +24,12 @@ from app.modules.playlists.schemas import (
     PlaylistDetailRead,
     PlaylistRead,
     PlaylistReplace,
+    PlaylistSongAdd,
+    PlaylistSongMove,
     PlaylistSongRead,
 )
+
+MAX_PLAYLIST_SONGS = 10_000
 
 
 class PlaylistService:
@@ -88,6 +94,56 @@ class PlaylistService:
         self._repo.delete(playlist)
         self._session.commit()
 
+    def add_song(
+        self, playlist_id: UUID, actor_user_id: UUID, data: PlaylistSongAdd
+    ) -> PlaylistSongRead:
+        playlist = self._get_mutable(playlist_id, actor_user_id)
+        if self._repo.get_song(playlist_id, data.song_id) is not None:
+            raise ConflictError("The song is already in this playlist.", code="already_in_playlist")
+
+        song_count = self._repo.count_songs(playlist_id)
+        if song_count >= MAX_PLAYLIST_SONGS:
+            raise ConflictError("This playlist has reached its song limit.", code="playlist_full")
+        position = song_count if data.position is None else data.position
+        if position > song_count:
+            raise _invalid_position()
+
+        # The catalogue service hides missing, deleted, and non-READY songs from public reads.
+        CatalogueService(self._session).get_song_detail(data.song_id)
+        row = self._repo.insert_song(playlist_id, data.song_id, actor_user_id, position)
+        self._touch(playlist)
+        self._session.commit()
+        return PlaylistSongRead.model_validate(row)
+
+    def remove_song(self, playlist_id: UUID, song_id: UUID, actor_user_id: UUID) -> None:
+        playlist = self._get_mutable(playlist_id, actor_user_id)
+        row = self._repo.get_song(playlist_id, song_id)
+        if row is None:
+            raise _playlist_song_not_found()
+        self._repo.remove_song(playlist_id, row)
+        self._touch(playlist)
+        self._session.commit()
+
+    def move_song(
+        self,
+        playlist_id: UUID,
+        song_id: UUID,
+        actor_user_id: UUID,
+        data: PlaylistSongMove,
+    ) -> PlaylistSongRead:
+        playlist = self._get_mutable(playlist_id, actor_user_id)
+        row = self._repo.get_song(playlist_id, song_id)
+        if row is None:
+            raise _playlist_song_not_found()
+        song_count = self._repo.count_songs(playlist_id)
+        if data.position >= song_count:
+            raise _invalid_position()
+        if row.position != data.position:
+            self._repo.move_song(playlist_id, row, data.position)
+            self._touch(playlist)
+            self._session.commit()
+        return PlaylistSongRead.model_validate(row)
+
     def _get_mutable(self, playlist_id: UUID, actor_user_id: UUID) -> Playlist:
         playlist = self._repo.get(playlist_id, for_update=True)
         if playlist is None:
@@ -105,6 +161,20 @@ class PlaylistService:
             songs=[PlaylistSongRead.model_validate(row) for row in rows],
         )
 
+    @staticmethod
+    def _touch(playlist: Playlist) -> None:
+        playlist.updated_at = datetime.now(UTC)
+
 
 def _playlist_not_found() -> NotFoundError:
     return NotFoundError("Playlist not found.", code="playlist_not_found")
+
+
+def _playlist_song_not_found() -> NotFoundError:
+    return NotFoundError("Song is not in this playlist.", code="playlist_song_not_found")
+
+
+def _invalid_position() -> ConflictError:
+    return ConflictError(
+        "The position is outside the current playlist order.", code="invalid_position"
+    )

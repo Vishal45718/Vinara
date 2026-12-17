@@ -35,7 +35,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T24 | Trending songs | 5 | [ ] |
 | T25 | Artist and album discovery | 5 | [x] |
 | T26 | Playlist CRUD | 6 | [x] |
-| T27 | Playlist song management | 6 | [ ] |
+| T27 | Playlist song management | 6 | [x] |
 | T28 | Liked songs | 6 | [ ] |
 | T29 | Followed artists | 6 | [ ] |
 | T30 | Profile and preferences | 6 | [ ] |
@@ -282,7 +282,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check && pytest -m db`.
 - **Acceptance:** private playlists never leak; update replaces fields; delete cascades songs.
 
-### T27 — Playlist song management  [ ]
+### T27 — Playlist song management  [x]
 - **Objective:** Add, remove and reorder songs.
 - **Files:** `B/modules/playlists/*`, tests.
 - **Depends on:** T26.
