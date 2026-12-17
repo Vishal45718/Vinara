@@ -37,7 +37,7 @@ System font stack (no network fonts, so builds work offline): `Avenir Next`, `Se
 - Left-aligned content; max line length ≈ 65–75 characters for prose.
 
 ## Components (`src/components/ui`)
-`Button` (primary/secondary/ghost), `Input` (always labelled), `Cover`, `EmptyState`, `PageHeader`. Add new primitives here before using one-off markup twice. Feature components (song row, playlist card, artist header) live in `src/components/<feature>`.
+`Button` (primary/secondary/ghost), `Input` (always labelled), `Cover`, `EmptyState`, `PageHeader`, `Skeleton`, `Toast`, `Dialog`. Add new primitives here before using one-off markup twice. Feature components live in `src/components/<feature>` (`catalogue/TrackRow`, `catalogue/NotFoundState`, `artists/ArtistDetailView`, `albums/AlbumDetailView`, `playlists/PlaylistsIndexView`, `playlists/PlaylistDetailView`, `discovery/HomeFeed`, `search/SearchView`).
 
 ## Interaction and motion
 - Motion only to explain a change (menu opening, play state). No decorative entrance animations. `prefers-reduced-motion` is respected globally.
@@ -50,4 +50,4 @@ T19 adds the playback engine and a development-only `/player-test` harness; it i
 Plain, specific, sentence case. Name actions by what happens ("Create playlist", "Save changes"); keep names identical through a flow. Errors say what happened and what to do next, without apologising. Empty states say what will appear and how to fill it. Loading uses skeletons shaped like the final content.
 
 ## Responsive and performance
-Mobile-first grids (`grid-cols-2` → `lg:grid-cols-5`). Images lazy-loaded with fixed aspect ratios (no layout shift). Lists over 100 rows use virtualization (decide in T34/T35).
+Mobile-first grids (`grid-cols-2` → `lg:grid-cols-5`). Images lazy-loaded with fixed aspect ratios (no layout shift). Search and artist discography lists use cursor/offset pagination (`Load more`) to bound initial DOM size; playlists exceeding 100 tracks remain a candidate for list virtualization if needed in production.

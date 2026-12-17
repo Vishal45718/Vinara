@@ -41,9 +41,9 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T30 | Profile and preferences | 6 | [x] |
 | T31 | Frontend design system and responsive layout | 7 | [x] |
 | T32 | API client and authentication pages | 7 | [x] |
-| T33 | Home and discovery pages | 7 | [ ] |
-| T34 | Search page | 7 | [ ] |
-| T35 | Artist, album and playlist pages | 7 | [ ] |
+| T33 | Home and discovery pages | 7 | [x] |
+| T34 | Search page | 7 | [x] |
+| T35 | Artist, album and playlist pages | 7 | [x] |
 | T36 | Persistent audio player UI | 7 | [ ] |
 | T37 | Artist upload dashboard | 7 | [ ] |
 | T38 | Structured logging and error handling | 8 | [ ] |
@@ -333,7 +333,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** FE; `make e2e` against a running backend.
 - **Acceptance:** register → login → `/users/me` shown; failures show clear messages; refresh works silently.
 
-### T33 — Home and discovery pages  [ ]
+### T33 — Home and discovery pages  [x]
 - **Objective:** Home with trending and new releases.
 - **Files:** `F/app/(app)/page.tsx`, feature components, e2e.
 - **Depends on:** T24, T25, T32.
@@ -341,7 +341,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** FE; `make e2e`.
 - **Acceptance:** real data renders; empty states shown without data; clicking a song calls the player hook with the right queue (audible playback is verified in T36).
 
-### T34 — Search page  [ ]
+### T34 — Search page  [x]
 - **Objective:** Working search UI.
 - **Files:** `F/app/(app)/search/page.tsx`, components, e2e.
 - **Depends on:** T23, T32.
@@ -349,7 +349,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** FE; `make e2e`.
 - **Acceptance:** results update with query; deep link works; no request on empty query.
 
-### T35 — Artist, album and playlist pages  [ ]
+### T35 — Artist, album and playlist pages  [x]
 - **Objective:** Detail pages with real data and actions.
 - **Files:** `F/app/(app)/{artists,albums,playlists}/**`, components, e2e.
 - **Depends on:** T27, T28, T29, T32.

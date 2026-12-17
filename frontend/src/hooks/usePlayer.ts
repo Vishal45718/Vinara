@@ -14,6 +14,7 @@ export type UsePlayerOptions = {
 
 const INITIAL_STATE: PlaybackSnapshot = {
   songId: null,
+  version: null,
   status: "idle",
   qualityCap: "auto",
   currentTime: 0,
@@ -86,6 +87,14 @@ export function usePlayer(options: UsePlayerOptions) {
     void engineRef.current?.setQualityCap(qualityCap);
   }, []);
 
+  const stop = useCallback(() => {
+    engineRef.current?.stop();
+  }, []);
+
+  const clearError = useCallback(() => {
+    engineRef.current?.clearError();
+  }, []);
+
   return {
     audioRef,
     state,
@@ -96,5 +105,7 @@ export function usePlayer(options: UsePlayerOptions) {
     seek,
     setVolume,
     setQualityCap,
+    stop,
+    clearError,
   };
 }

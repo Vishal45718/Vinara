@@ -16,6 +16,7 @@ export type StreamUrlResponse = {
 
 export type PlaybackSnapshot = {
   songId: string | null;
+  version: number | null;
   status: PlaybackStatus;
   qualityCap: PlaybackQualityCap;
   currentTime: number;
@@ -48,6 +49,7 @@ export class PlaybackEngine {
   private maxBitrateKbps: number | null = null;
   private state: PlaybackSnapshot = {
     songId: null,
+    version: null,
     status: "idle",
     qualityCap: "auto",
     currentTime: 0,
@@ -87,8 +89,35 @@ export class PlaybackEngine {
   async playSong(songId: string, qualityCap: PlaybackQualityCap = this.state.qualityCap): Promise<void> {
     this.ensureUsable();
     this.generation += 1;
-    this.update({ songId, status: "loading", qualityCap, error: null, currentTime: 0 });
+    this.update({ songId, version: null, status: "loading", qualityCap, error: null, currentTime: 0 });
     await this.loadManifest(this.generation, false);
+  }
+
+  stop(): void {
+    if (this.destroyed) return;
+    this.generation += 1;
+    this.clearRefreshTimer();
+    this.requestController?.abort();
+    this.requestController = null;
+    this.clearSource();
+    this.update({
+      songId: null,
+      version: null,
+      status: "idle",
+      currentTime: 0,
+      duration: 0,
+      currentBitrateKbps: null,
+      maxBitrateKbps: null,
+      error: null,
+    });
+  }
+
+  clearError(): void {
+    if (this.destroyed || this.state.error === null) return;
+    this.update({
+      error: null,
+      status: this.state.status === "error" ? (this.state.songId ? "paused" : "idle") : this.state.status,
+    });
   }
 
   async resume(): Promise<void> {
@@ -164,7 +193,11 @@ export class PlaybackEngine {
         stream.max_quality_kbps,
         this.state.qualityCap === "auto" ? stream.max_quality_kbps : this.state.qualityCap,
       );
-      this.update({ maxBitrateKbps: this.maxBitrateKbps, currentBitrateKbps: null });
+      this.update({
+        version: stream.version,
+        maxBitrateKbps: this.maxBitrateKbps,
+        currentBitrateKbps: null,
+      });
       await this.attachStream(stream, generation, resumeAt);
       if (this.isStale(generation)) return;
       this.scheduleRefresh(stream.expires_at, generation);
