@@ -16,7 +16,7 @@ Base URL: `/api/v1` for business endpoints. `/health`, `/ready` and `/metrics` a
 
 ## Conventions
 **Pagination:** cursor-based for lists: `?limit=20&cursor=<opaque>`; response `{ "items": [...], "next_cursor": "..." | null }`. Max `limit` 100.
-**Errors** (all non-2xx, except FastAPI validation which is mapped to the same envelope in T38):
+**Errors** (all non-2xx, including request validation):
 ```json
 { "error": { "code": "song_not_found", "message": "Song not found.", "request_id": "b1c…", "details": null } }
 ```
@@ -37,7 +37,7 @@ Request:
 ```
 409 `email_taken`. Password 10–128 characters and not on the common-password deny-list (422 otherwise); email max 320 characters; display name 1–100 characters; unknown fields (e.g. `role`) are rejected with 422. New accounts are always `listener`.
 
-Registration and login return the user plus a 15-minute JWT access token, a 30-day opaque rotating refresh token, `token_type: "bearer"` and `expires_in: 900`. Only the SHA-256 hash of each refresh token is stored. Reuse of a rotated token revokes every token in that family. Validation errors (422) currently use FastAPI's default `{"detail": […]}` body; T38 maps them to the standard envelope.
+Registration and login return the user plus a 15-minute JWT access token, a 30-day opaque rotating refresh token, `token_type: "bearer"` and `expires_in: 900`. Only the SHA-256 hash of each refresh token is stored. Reuse of a rotated token revokes every token in that family. Request validation errors use code `validation_error` with field locations, messages and error types in `details`; raw submitted values are not returned.
 ### POST /auth/login
 Request `{ "email": "…", "password": "…" }` → 200 same body as register. Email is trimmed and matched case-insensitively. 401 `invalid_credentials` (same message for unknown email and wrong password).
 ### POST /auth/refresh
@@ -179,8 +179,9 @@ Non-owner metadata changes return 403; hidden or missing song reads return 404 `
 Public `GET /songs/{song_id}` is implemented in T09, and artist song listing is implemented in T10.
 
 ## Playlists
-`POST /playlists` `{name, description?, visibility?}` → 201 playlist. `GET /playlists` → own playlists (paginated). `GET /playlists/{id}` → playlist + ordered songs. `PUT /playlists/{id}` replaces `name, description, visibility`. `DELETE /playlists/{id}` → 204. `POST /playlists/{id}/songs` `{ "song_id": "…", "position": null }` → 201 (409 `already_in_playlist`). `DELETE /playlists/{id}/songs/{song_id}` → 204. `PATCH /playlists/{id}/songs/{song_id}` `{ "position": 2 }` → 200.
-Non-owners: 404 for private playlists (do not reveal existence), 403 for mutations on visible ones.
+`POST /playlists` (authenticated) accepts `{ "name": "Road trip", "description": null, "visibility": "private" }` → 201. `name` is trimmed, 1–100 characters; `description` is nullable, at most 1000 characters; visibility is `private|unlisted|public` and defaults to `private`. The response contains `{id,name,description,visibility,created_at,updated_at}`.
+`GET /playlists` (authenticated) returns only the caller's playlists, ordered by `updated_at DESC, id DESC`, in the standard cursor page. `GET /playlists/{id}` is readable without authentication for `public` and `unlisted` playlists; owners can also read private playlists. It returns playlist fields plus ordered `songs` entries `{song_id,position,added_at}`. `PUT /playlists/{id}` requires all replacement fields `{name,description,visibility}` and returns the updated playlist. `DELETE /playlists/{id}` returns 204 and cascades playlist-song rows.
+Non-owners receive 404 for private playlists (including mutation attempts) to avoid revealing existence. Non-owners receive 403 when attempting to mutate a public or unlisted playlist. Missing playlists return 404 `playlist_not_found`; missing/invalid authentication returns 401; invalid request fields return 422 `validation_error` in the common error envelope. Song add/remove/reorder operations are specified for T27.
 
 ## User actions
 `POST /songs/{id}/like` → 204; `DELETE /songs/{id}/like` → 204; `POST /artists/{id}/follow` → 204; `DELETE /artists/{id}/follow` → 204; `GET /users/me/liked-songs`, `GET /users/me/following` → paginated.

@@ -3,13 +3,14 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T25 — Artist and album discovery.
-- **Next task (exact):** **T26 — Playlist CRUD.**
-- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, migrations `0001`–`0003` create the core tables plus `song_assets`, `songs.active_asset_id`, and `song_variants`, and authentication, artist profiles, albums, song metadata management, public/dashboard catalogue APIs, object storage adapters, presigned upload init + completion, upload retry (`POST /songs/{song_id}/retry`), Celery worker foundation, `ffprobe` validation, AAC fMP4 HLS transcoding, master/variant manifest generation, media-bucket publishing, cleanup, and authorised streaming (`GET /songs/{song_id}/stream`, `StreamSigner`, local edge validation proxy + SigV4 origin proxy) are live. T19 adds the web HLS playback engine and dev harness; Chromium E2E verification is pending. Domain errors map to the JSON error envelope.
+- **Last completed task:** T26 — Playlist CRUD (implemented after explicit task selection; earlier T19–T24 remain unchecked).
+- **Next task (exact):** **T19 — Web HLS playback engine (finish browser verification).**
+- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, and migrations `0001`–`0007` create the core tables, upload/search/analytics tables, and playlists. Authentication, catalogue, upload/streaming, search/discovery, and playlist CRUD modules are implemented. T19's web HLS playback engine is in the working tree; Chromium E2E verification remains pending. Domain and request validation errors map to the JSON error envelope.
 
 ## Completed tasks
 | Task | Date | Summary |
 |---|---|---|
+| T26 | 2026-12-17 | Playlist models and migration `0007_playlists`; authenticated create/owned cursor list/full replace/delete, public and unlisted reads, private visibility hiding, ownership enforcement, ordered playlist-song reads, 422 validation error envelopes without raw inputs, contract updates, and 10 unit/DB API tests. Focused playlist suite passed; full suite has three unrelated failures in `tests/catalogue/test_discovery_api.py` (invalid `user_id` arguments to `make_artist`). |
 | T25 | 2026-12-12 | `GET /api/v1/discover/new-releases`, `GET /api/v1/artists/{artist_id}/top-songs`, and `GET /api/v1/albums/{album_id}/related` (`catalogue/{schemas,repository,service,router}.py`, `artists/{repository,service}.py`, `api/router.py`), `READY`/non-deleted filtering, `Cache-Control: public, max-age=60`, `06-api-contract.md` updated, and unit/DB-API tests (`test_discovery_api.py`); `ruff`/`mypy` clean and unit test passed (DB/Redis services inactive in environment). |
 |---|---|---|
 | T24 | 2026-12-12 | `GET /api/v1/trending` (`analytics/trending.py`, `analytics/router.py`, `analytics/schemas.py`) with `1d|7d|30d` windowed ranking from `song_play_daily`, `READY`/non-deleted filtering, Redis 5-minute TTL cache, newest-releases fallback when no rollup data exists, and 2 DB/Redis tests; `ruff`/`mypy` clean and `373 passed, 4 skipped`. |
@@ -373,3 +374,20 @@ Environment note: Docker is unavailable, so PostgreSQL 16.16 was installed with 
 
 ## Next task
 **T19 — Web HLS playback engine (finish browser verification).** Re-run Chromium Playwright after resolving the browser install/extraction issue; only then tick T19 and proceed to T20.
+
+## T26 — files created or modified
+- Created: `backend/alembic/versions/0007_playlists.py`, `backend/app/modules/playlists/{models,schemas,repository,service,router}.py`, `backend/tests/playlists/{__init__,test_playlist_schemas,test_playlists_api}.py`.
+- Modified: `backend/app/db/{enums,registry}.py`, `backend/app/api/{router,error_handlers}.py`, `context/{06-api-contract,13-build-plan,14-progress-tracker}.md`.
+- No change to `05-database-design.md` was needed; it already specified the playlist tables and constraints implemented in the migration.
+
+## T26 — commands executed and results
+| Command | Result |
+|---|---|
+| Environment check (`backend/.venv311/bin/python --version`; PostgreSQL and Redis-compatible service checks) | Passed: Python 3.11.18; PostgreSQL 16.6 healthy on `localhost:5433`; Valkey 9.2.2 responded to Redis `PING` on `localhost:6379`. Compose Redis could not bind because port 6379 was already occupied by that service. |
+| `cd backend && .venv311/bin/ruff format --check .` | Passed; 159 files already formatted. |
+| `cd backend && .venv311/bin/ruff check .` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 102 source files. |
+| `TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest tests/playlists -rs` | Passed; 10 passed, 1 third-party Starlette deprecation warning. |
+| `TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest -rs` | 384 passed, 4 MinIO-dependent skips, 3 failures in pre-existing `tests/catalogue/test_discovery_api.py`: those tests pass unsupported `user_id` arguments to `make_artist`. PostgreSQL migrations and drift checks passed as part of this run. |
+
+Runtime note: PostgreSQL ran from the existing `sonara-postgres-1` container. Redis-compatible Valkey was already serving port 6379. MinIO was unavailable, so storage integration tests skipped explicitly.

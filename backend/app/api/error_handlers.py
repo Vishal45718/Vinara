@@ -1,7 +1,7 @@
 """Maps domain errors to the JSON error envelope defined in context/06.
 
-Validation errors and unhandled exceptions are mapped in T38; request IDs arrive with it too,
-so `request_id` is taken from an incoming `X-Request-ID` header for now and is otherwise null.
+Unhandled exceptions and generated request IDs are added in T38. For now, `request_id` is taken
+from an incoming `X-Request-ID` header and is otherwise null.
 """
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.core.errors import DomainError
@@ -28,5 +29,21 @@ async def handle_domain_error(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=exc.status_code, content=body)
 
 
+async def handle_validation_error(request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, RequestValidationError)
+    errors = [
+        {"location": list(error["loc"]), "message": error["msg"], "type": error["type"]}
+        for error in exc.errors()
+    ]
+    body = error_body(
+        "validation_error",
+        "The request contains invalid fields.",
+        request.headers.get("x-request-id"),
+        errors,
+    )
+    return JSONResponse(status_code=422, content=body)
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(DomainError, handle_domain_error)
+    app.add_exception_handler(RequestValidationError, handle_validation_error)

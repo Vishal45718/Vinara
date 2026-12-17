@@ -34,7 +34,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T23 | Search abstraction and PostgreSQL search | 5 | [ ] |
 | T24 | Trending songs | 5 | [ ] |
 | T25 | Artist and album discovery | 5 | [x] |
-| T26 | Playlist CRUD | 6 | [ ] |
+| T26 | Playlist CRUD | 6 | [x] |
 | T27 | Playlist song management | 6 | [ ] |
 | T28 | Liked songs | 6 | [ ] |
 | T29 | Followed artists | 6 | [ ] |
@@ -274,7 +274,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 ---
 # Phase 6 — User features
 
-### T26 — Playlist CRUD  [ ]
+### T26 — Playlist CRUD  [x]
 - **Objective:** Playlist create/list/get/update/delete.
 - **Files:** `B/modules/playlists/*`, migration (`playlists`, `playlist_songs`), tests.
 - **Depends on:** T09.

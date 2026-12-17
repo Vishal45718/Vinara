@@ -13,6 +13,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.catalogue.router import albums_router as public_albums_router
 from app.modules.catalogue.router import artists_songs_router, discover_router
 from app.modules.catalogue.router import router as catalogue_router
+from app.modules.playlists.router import router as playlists_router
 from app.modules.search.router import router as search_router
 from app.modules.streaming.router import router as streaming_router
 from app.modules.uploads.router import router as uploads_router
@@ -41,3 +42,4 @@ api_v1_router.include_router(trending_router)
 api_v1_router.include_router(discover_router)
 api_v1_router.include_router(search_router)
 api_v1_router.include_router(search_router)
+api_v1_router.include_router(playlists_router)

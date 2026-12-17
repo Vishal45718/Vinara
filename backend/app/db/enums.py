@@ -32,6 +32,12 @@ class SongArtistRole(StrEnum):
     COMPOSER = "composer"
 
 
+class PlaylistVisibility(StrEnum):
+    PRIVATE = "private"
+    UNLISTED = "unlisted"
+    PUBLIC = "public"
+
+
 class SongAssetStatus(StrEnum):
     PENDING_UPLOAD = "PENDING_UPLOAD"
     UPLOADED = "UPLOADED"
