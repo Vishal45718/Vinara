@@ -19,10 +19,12 @@ class DomainError(Exception):
         *,
         code: str | None = None,
         details: Any = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         self.message = message or self.default_message
         self.code = code or self.default_code
         self.details = details
+        self.headers = headers
         super().__init__(self.message)
 
 
@@ -48,6 +50,24 @@ class ConflictError(DomainError):
     status_code = 409
     default_code = "conflict"
     default_message = "The request conflicts with the current state."
+
+
+class ValidationError(DomainError):
+    status_code = 422
+    default_code = "validation_error"
+    default_message = "The request contains invalid fields."
+
+
+class RateLimitError(DomainError):
+    status_code = 429
+    default_code = "rate_limited"
+    default_message = "Too many requests. Please try again later."
+
+
+class ServiceUnavailableError(DomainError):
+    status_code = 503
+    default_code = "service_unavailable"
+    default_message = "Service is currently unavailable."
 
 
 class StorageError(DomainError):

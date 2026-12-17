@@ -20,7 +20,7 @@ Base URL: `/api/v1` for business endpoints. `/health`, `/ready` and `/metrics` a
 ```json
 { "error": { "code": "song_not_found", "message": "Song not found.", "request_id": "b1c…", "details": null } }
 ```
-Codes are stable snake_case strings. Statuses: 400 invalid, 401 unauthenticated, 403 forbidden, 404 not found, 409 conflict, 422 validation, 429 rate limited, 503 dependency unavailable.
+Codes are stable snake_case strings. Statuses: 400 invalid, 401 unauthenticated, 403 forbidden, 404 not found, 409 conflict, 422 validation, 429 rate limited, 500 internal error (`internal_error`, no stack trace), 503 dependency unavailable. Every response (including errors) carries an `X-Request-ID` header matching `error.request_id`.
 **Idempotency:** like/follow `POST`/`DELETE` are idempotent (repeat returns 204). Playback events are deduplicated by `client_event_id`.
 **Rate limits** (T41): auth endpoints strict per IP; others per user. 429 includes `Retry-After`.
 

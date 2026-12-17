@@ -9,6 +9,7 @@ from celery.exceptions import CeleryError
 from kombu.exceptions import KombuError
 
 from app.core.errors import QueueError
+from app.core.logging import get_request_id
 from app.worker.celery_app import celery_app
 from app.worker.queues import PROCESS_UPLOAD_TASK_NAME, QUEUE_TRANSCODE
 
@@ -31,11 +32,20 @@ class CeleryProcessingQueue:
     """Production queue dispatching upload processing tasks to Celery."""
 
     def enqueue_process_upload(self, asset_id: UUID) -> None:
+        request_id = get_request_id()
         try:
-            celery_app.send_task(
-                PROCESS_UPLOAD_TASK_NAME,
-                args=[str(asset_id)],
-                queue=QUEUE_TRANSCODE,
-            )
+            if request_id is not None:
+                celery_app.send_task(
+                    PROCESS_UPLOAD_TASK_NAME,
+                    args=[str(asset_id)],
+                    queue=QUEUE_TRANSCODE,
+                    headers={"x-request-id": request_id},
+                )
+            else:
+                celery_app.send_task(
+                    PROCESS_UPLOAD_TASK_NAME,
+                    args=[str(asset_id)],
+                    queue=QUEUE_TRANSCODE,
+                )
         except (KombuError, CeleryError, OSError) as exc:
             raise QueueError("Failed to enqueue background processing job.") from exc

@@ -10,6 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.api.deps import DbSession
 from app.core.errors import AuthenticationError, PermissionDeniedError
+from app.core.logging import set_log_user_id
 from app.db.enums import UserRole
 from app.modules.auth.tokens import decode_access_token
 from app.modules.users.models import User
@@ -31,6 +32,9 @@ def get_current_user(
     user = UserService(db).get_by_id(user_id)
     if user is None or not user.is_active:
         raise AuthenticationError("A valid access token is required.", code="invalid_token")
+    uid = str(user.id)
+    request.state.user_id = uid
+    set_log_user_id(uid)
     return user
 
 
@@ -48,6 +52,9 @@ def get_optional_current_user(
     user = UserService(db).get_by_id(user_id)
     if user is None or not user.is_active:
         raise AuthenticationError("A valid access token is required.", code="invalid_token")
+    uid = str(user.id)
+    request.state.user_id = uid
+    set_log_user_id(uid)
     return user
 
 

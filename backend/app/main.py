@@ -9,6 +9,7 @@ from app.api.error_handlers import register_exception_handlers
 from app.api.router import api_v1_router, root_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
+from app.core.middleware import RequestContextMiddleware
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -29,8 +30,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID"],
     )
+    app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)
     app.include_router(root_router)
     app.include_router(api_v1_router)

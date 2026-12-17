@@ -149,7 +149,13 @@ def test_wrong_password_and_unknown_email_are_indistinguishable(db_client: TestC
     wrong_pw = db_client.post(LOGIN, json={"email": "ada@example.test", "password": "nope-nope-1"})
     no_user = db_client.post(LOGIN, json={"email": "ghost@example.test", "password": "nope-nope-1"})
     assert wrong_pw.status_code == no_user.status_code == 401
-    assert wrong_pw.json() == no_user.json()
+    wrong_err = wrong_pw.json()["error"]
+    no_user_err = no_user.json()["error"]
+    assert wrong_err["request_id"]
+    assert no_user_err["request_id"]
+    assert {k: v for k, v in wrong_err.items() if k != "request_id"} == {
+        k: v for k, v in no_user_err.items() if k != "request_id"
+    }
     assert_envelope(wrong_pw.json(), "invalid_credentials")
 
 
@@ -162,7 +168,13 @@ def test_disabled_account_cannot_log_in_and_looks_like_bad_credentials(
     db_session.flush()
     response = db_client.post(LOGIN, json={"email": "ada@example.test", "password": PASSWORD})
     assert response.status_code == 401
-    assert response.json() == reference.json()
+    resp_err = response.json()["error"]
+    ref_err = reference.json()["error"]
+    assert resp_err["request_id"]
+    assert ref_err["request_id"]
+    assert {k: v for k, v in resp_err.items() if k != "request_id"} == {
+        k: v for k, v in ref_err.items() if k != "request_id"
+    }
 
 
 def test_unknown_email_still_spends_hashing_time(

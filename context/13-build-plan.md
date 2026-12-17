@@ -46,7 +46,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T35 | Artist, album and playlist pages | 7 | [x] |
 | T36 | Persistent audio player UI | 7 | [x] |
 | T37 | Artist upload dashboard | 7 | [x] |
-| T38 | Structured logging and error handling | 8 | [ ] |
+| T38 | Structured logging and error handling | 8 | [x] |
 | T39 | Metrics | 8 | [ ] |
 | T40 | Error tracking | 8 | [ ] |
 | T41 | Rate limiting and quotas | 8 | [ ] |
@@ -376,7 +376,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 ---
 # Phase 8 — Reliability and production readiness
 
-### T38 — Structured logging and error handling  [ ]
+### T38 — Structured logging and error handling  [x]
 - **Objective:** JSON logs with request IDs and a uniform error envelope.
 - **Files:** `B/core/{logging,errors,middleware}.py`, tests.
 - **Depends on:** T05.

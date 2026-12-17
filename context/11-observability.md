@@ -10,10 +10,10 @@ Every request and background job is traceable by an ID; logs are structured; met
 
 ## Logging (T38)
 - Format: `console` locally; **JSON lines** elsewhere (`LOG_FORMAT=json`) to stdout. The platform ships logs; the app does not write files.
-- Fields: `ts, level, logger, message, request_id, user_id (when known), method, path, status, duration_ms, task_id, task_name`.
-- `X-Request-ID` accepted/generated per request, returned in responses and error envelopes, propagated into Celery task headers.
-- Never log: passwords, tokens, presigned URLs, signed stream URLs (log path only), full emails (hash or truncate).
-- Levels: INFO for lifecycle and requests, WARNING for retried/degraded situations, ERROR for failures needing attention.
+- Fields: `ts, level, logger, message, request_id, user_id (when known), method, path, status, duration_ms, task_id, task_name`. Non-applicable or unset context fields are omitted; `path` never includes query strings.
+- `X-Request-ID` accepted (validated against `^[A-Za-z0-9._:-]{1,128}$`) or generated as UUIDv4 per request via `RequestContextMiddleware`, returned in every response header and JSON error envelope, and propagated into Celery task headers (`x-request-id`) by `CeleryProcessingQueue` and bound in `SonaraTask`.
+- Never log: passwords, tokens (`Bearer`/`Basic`, JWTs), presigned S3 query params (`X-Amz-*`), signed stream tokens/URLs (path/redacted token only), secret key-value pairs, or full emails (local part truncated to `u***@domain`).
+- Levels: INFO for lifecycle and requests, WARNING for retried/degraded situations (429/503, task retries), ERROR for failures needing attention (500s, unhandled errors, task failures).
 
 ## Metrics (T39)
 Prometheus text at `/metrics` (not publicly routed). Initial metrics:

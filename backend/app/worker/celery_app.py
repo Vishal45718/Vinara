@@ -3,18 +3,24 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from typing import Any
 
 from celery import Celery, Task
 from celery.schedules import crontab
-from celery.signals import worker_process_init
+from celery.signals import setup_logging, worker_process_init
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
-from app.core.logging import configure_logging
+from app.core.logging import (
+    LogContextTokens,
+    bind_log_context,
+    configure_logging,
+    reset_log_context,
+    sanitize_request_id,
+)
 from app.db.session import get_session_factory
 from app.worker.queues import (
     CLEANUP_ABANDONED_UPLOADS_TASK_NAME,
@@ -36,15 +42,38 @@ def get_task_log_context() -> dict[str, str] | None:
     return _task_log_context.get()
 
 
+def _extract_task_request_id(task_request: Any) -> str | None:
+    headers = getattr(task_request, "headers", None)
+    if isinstance(headers, Mapping):
+        for key, value in headers.items():
+            if str(key).lower() == "x-request-id" and isinstance(value, str):
+                cleaned = sanitize_request_id(value)
+                if cleaned is not None:
+                    return cleaned
+    getter = getattr(task_request, "get", None)
+    if callable(getter):
+        raw = getter("x-request-id")
+        if isinstance(raw, str):
+            return sanitize_request_id(raw)
+    return None
+
+
 class SonaraTask(Task):  # type: ignore[misc]
     """Base Celery task providing structured task logging context and lifecycle hooks."""
 
     abstract = True
     _ctx_token: Token[dict[str, str] | None] | None = None
+    _log_tokens: LogContextTokens | None = None
 
     def before_start(self, task_id: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> None:
         del args, kwargs
         self._ctx_token = _task_log_context.set({"task_id": task_id, "task_name": self.name})
+        request_id = _extract_task_request_id(self.request)
+        self._log_tokens = bind_log_context(
+            request_id=request_id,
+            task_id=task_id,
+            task_name=self.name,
+        )
         logger.info(
             "task.start name=%s task_id=%s retries=%s", self.name, task_id, self.request.retries
         )
@@ -60,6 +89,9 @@ class SonaraTask(Task):  # type: ignore[misc]
     ) -> None:
         del retval, args, kwargs, einfo
         logger.info("task.finish name=%s task_id=%s status=%s", self.name, task_id, status)
+        if self._log_tokens is not None:
+            reset_log_context(self._log_tokens)
+            self._log_tokens = None
         if self._ctx_token is not None:
             _task_log_context.reset(self._ctx_token)
             self._ctx_token = None
@@ -145,4 +177,5 @@ def _configure_worker_logging(**_kwargs: Any) -> None:
     configure_logging(get_settings())
 
 
+setup_logging.connect(_configure_worker_logging)
 worker_process_init.connect(_configure_worker_logging)
