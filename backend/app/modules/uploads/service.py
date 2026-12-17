@@ -20,6 +20,7 @@ from app.db.enums import (
 )
 from app.modules.catalogue.schemas import SongCreate
 from app.modules.catalogue.service import CatalogueService
+from app.modules.observability.service import record_processing_job, record_upload
 from app.modules.uploads.models import SongAsset
 from app.modules.uploads.queue import ProcessingQueue
 from app.modules.uploads.repository import SongAssetRepository, SongVariantRepository
@@ -181,6 +182,7 @@ class UploadService:
             raise
 
         self._session.commit()
+        record_upload("init")
         expires_at = datetime.now(UTC) + timedelta(seconds=presigned.expires_in_seconds)
         return UploadInitResponse(
             song_id=song.id,
@@ -259,6 +261,7 @@ class UploadService:
             self._session.commit()
             raise
 
+        record_upload("complete")
         return UploadCompleteResponse(song_id=song.id, status=song.status)
 
     def retry_failed_upload(
@@ -299,6 +302,7 @@ class UploadService:
             self._session.commit()
             raise
 
+        record_processing_job("retried")
         return UploadRetryResponse(song_id=song.id, asset_id=asset.id, status=song.status)
 
 

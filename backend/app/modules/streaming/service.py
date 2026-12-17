@@ -8,9 +8,10 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.errors import ConflictError, PermissionDeniedError
+from app.core.errors import ConflictError, NotFoundError, PermissionDeniedError
 from app.db.enums import SongAssetStatus, SongStatus, UserRole
 from app.modules.catalogue.service import CatalogueService
+from app.modules.observability.service import record_stream_authorization
 from app.modules.streaming.schemas import (
     StreamAuthorizationRead,
     StreamQualityOption,
@@ -71,8 +72,13 @@ class StreamingService:
         quality: StreamQualityOption = StreamQualityOption.AUTO,
     ) -> StreamAuthorizationRead:
         """Verify song playability, enforce quality entitlement, and return a signed HLS URL."""
-        song = self._catalogue.get_active_song_or_raise(song_id)
+        try:
+            song = self._catalogue.get_active_song_or_raise(song_id)
+        except NotFoundError:
+            record_stream_authorization("not_found")
+            raise
         if song.status is not SongStatus.READY or song.active_asset_id is None:
+            record_stream_authorization("not_ready")
             raise ConflictError("Song is not ready for streaming.", code="song_not_ready")
 
         asset_info = self._uploads.get_playable_asset(song.id, song.active_asset_id)
@@ -82,12 +88,14 @@ class StreamingService:
             or asset_info.master_manifest_key is None
             or not asset_info.ready_bitrates_kbps
         ):
+            record_stream_authorization("not_ready")
             raise ConflictError("Song is not ready for streaming.", code="song_not_ready")
 
         entitled_max = entitled_max_quality_kbps(user, self._settings)
         if quality is not StreamQualityOption.AUTO:
             requested_kbps = int(quality.value)
             if requested_kbps > entitled_max:
+                record_stream_authorization("quality_not_allowed")
                 raise PermissionDeniedError(
                     f"Streaming at {requested_kbps} kbps is not allowed for this account.",
                     code="quality_not_allowed",
@@ -101,6 +109,7 @@ class StreamingService:
             kbps for kbps in asset_info.ready_bitrates_kbps if kbps <= effective_cap
         ]
         if not offered_bitrates:
+            record_stream_authorization("quality_not_allowed")
             raise PermissionDeniedError(
                 "No streaming rendition matches your allowed quality level.",
                 code="quality_not_allowed",
@@ -121,6 +130,7 @@ class StreamingService:
             max_quality_kbps,
             redact_stream_token(signed.manifest_url),
         )
+        record_stream_authorization("authorized")
         return StreamAuthorizationRead(
             song_id=song.id,
             version=asset_info.version,

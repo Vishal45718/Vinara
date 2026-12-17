@@ -13,6 +13,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.catalogue.router import albums_router as public_albums_router
 from app.modules.catalogue.router import artists_songs_router, discover_router
 from app.modules.catalogue.router import router as catalogue_router
+from app.modules.observability.router import router as observability_router
 from app.modules.playlists.library_router import (
     artists_follow_router,
     songs_like_router,
@@ -27,6 +28,7 @@ from app.modules.users.router import router as users_router
 # Unversioned operational endpoints.
 root_router = APIRouter()
 root_router.include_router(health.router)
+root_router.include_router(observability_router)
 
 # Business API, mounted under /api/v1. Module routers are added by their build-plan tasks:
 #   auth (T04/T05), artists (T06/T07), catalogue (T08-T10), uploads (T12/T13),

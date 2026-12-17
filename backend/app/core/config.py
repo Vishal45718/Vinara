@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     search_backend: Literal["postgres"] = "postgres"
 
     healthcheck_timeout_seconds: float = 2.0
+    metrics_enabled: bool = True
+    metrics_bearer_token: str = ""
+    metrics_allow_public: bool = False
 
     @field_validator("cors_origins", mode="before")
     @classmethod

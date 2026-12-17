@@ -17,12 +17,13 @@ Rules: pin exact versions; add a dependency only when a task needs it; record ev
 | argon2-cffi | 23.1.0 | argon2id password hashing (T04). Defaults = RFC 9106 low-memory profile (t=3, m=64 MiB, p=4). Pulls in `argon2-cffi-bindings`. |
 | PyJWT | 2.15.1 | HS256 access JWTs with required claims and signature/expiry validation (T05); pinned after checking the current PyPI release. |
 | boto3 | 1.44.23 | S3/MinIO object storage client (`S3ObjectStorage`, SigV4 presigned URLs, bucket bootstrap) added in T11. |
+| prometheus-client | 0.27.0 | Prometheus metrics registry, counters/histograms/gauges, and `/metrics` text exposition (T39). |
 | pytest | 8.3.4 | Tests. |
 | httpx | 0.28.1 | Required by FastAPI `TestClient`. |
 | ruff | 0.8.4 | Lint + format. |
 | mypy | 1.14.0 | Static types. |
 
-**Planned additions (add in the task that needs them):** `prometheus-client` (T39); `sentry-sdk` (T40); `slowapi` or a small Redis-based limiter (T41; decide in the task); `pip-audit` (T43); `locust` or `k6` for load tests (T45; k6 is a separate binary, so it is not a Python dependency).
+**Planned additions (add in the task that needs them):** `sentry-sdk` (T40); `slowapi` or a small Redis-based limiter (T41; decide in the task); `pip-audit` (T43); `locust` or `k6` for load tests (T45; k6 is a separate binary, so it is not a Python dependency).
 FFmpeg/ffprobe: system binary (installed in the backend Docker image; developers install locally). Required version ≥ 6.0.
 
 ## Frontend (`frontend/package.json`)

@@ -20,6 +20,7 @@ from app.db.enums import (
     SongVariantStatus,
 )
 from app.modules.catalogue.service import CatalogueService
+from app.modules.observability.service import time_processing_stage
 from app.modules.uploads.manifest import write_master_playlist
 from app.modules.uploads.probe import AudioProbeResult, AudioValidationError, probe_audio_file
 from app.modules.uploads.publish import (
@@ -118,7 +119,8 @@ def process_uploaded_asset(
             )
 
         try:
-            probe_result = prober(local_path)
+            with time_processing_stage("probe"):
+                probe_result = prober(local_path)
         except AudioValidationError as exc:
             return mark_asset_rejected(
                 session,
@@ -127,7 +129,8 @@ def process_uploaded_asset(
             )
 
         try:
-            renditions = run_transcode(local_path, hls_dir, probe_result)
+            with time_processing_stage("transcode"):
+                renditions = run_transcode(local_path, hls_dir, probe_result)
         except TranscodeError as exc:
             failed_variant = (
                 (
@@ -147,16 +150,18 @@ def process_uploaded_asset(
                 failed_variant=failed_variant,
             )
 
-        master_path = write_master_playlist(hls_dir, renditions)
-        uploaded_variants = upload_hls_artifacts(
-            storage,
-            bucket=effective_settings.s3_bucket_media,
-            song_id=asset.song_id,
-            version=asset.version,
-            renditions=renditions,
-            master_playlist_path=master_path,
-            codec=SongVariantCodec.AAC,
-        )
+        with time_processing_stage("package"):
+            master_path = write_master_playlist(hls_dir, renditions)
+        with time_processing_stage("upload"):
+            uploaded_variants = upload_hls_artifacts(
+                storage,
+                bucket=effective_settings.s3_bucket_media,
+                song_id=asset.song_id,
+                version=asset.version,
+                renditions=renditions,
+                master_playlist_path=master_path,
+                codec=SongVariantCodec.AAC,
+            )
 
     return publish_asset_renditions(
         session,

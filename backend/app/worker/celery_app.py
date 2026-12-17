@@ -22,6 +22,7 @@ from app.core.logging import (
     sanitize_request_id,
 )
 from app.db.session import get_session_factory
+from app.modules.observability.service import record_processing_job
 from app.worker.queues import (
     CLEANUP_ABANDONED_UPLOADS_TASK_NAME,
     QUEUE_DEFAULT,
@@ -105,6 +106,7 @@ class SonaraTask(Task):  # type: ignore[misc]
         einfo: Any,
     ) -> None:
         del args, kwargs, einfo
+        record_processing_job("retried")
         logger.warning(
             "task.retry name=%s task_id=%s retries=%s error=%s",
             self.name,

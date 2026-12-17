@@ -20,6 +20,7 @@ from app.modules.analytics.schemas import (
 )
 from app.modules.analytics.sink import EventSink, NormalizedPlaybackEvent
 from app.modules.catalogue.models import Song, SongArtist
+from app.modules.observability.service import record_playback_events
 
 MAX_OCCURRED_AGE = timedelta(days=30)
 MAX_OCCURRED_FUTURE_SKEW = timedelta(minutes=5)
@@ -89,6 +90,11 @@ class AnalyticsService:
             )
 
         result = self._sink.write_batch(valid_events)
+        record_playback_events(
+            accepted=result.accepted,
+            duplicates=result.duplicates,
+            rejected=len(rejected),
+        )
         return PlaybackEventsResponse(
             accepted=result.accepted,
             duplicates=result.duplicates,

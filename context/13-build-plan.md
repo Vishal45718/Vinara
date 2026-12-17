@@ -47,7 +47,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T36 | Persistent audio player UI | 7 | [x] |
 | T37 | Artist upload dashboard | 7 | [x] |
 | T38 | Structured logging and error handling | 8 | [x] |
-| T39 | Metrics | 8 | [ ] |
+| T39 | Metrics | 8 | [x] |
 | T40 | Error tracking | 8 | [ ] |
 | T41 | Rate limiting and quotas | 8 | [ ] |
 | T42 | Health and readiness hardening | 8 | [ ] |
@@ -384,7 +384,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check`.
 - **Acceptance:** every response has a request ID; unhandled errors return 500 envelope with no stack trace; logs are valid JSON in `json` mode.
 
-### T39 — Metrics  [ ]
+### T39 — Metrics  [x]
 - **Objective:** Prometheus metrics.
 - **Files:** `B/modules/observability/*`, `backend/requirements.txt` (`prometheus-client`), tests.
 - **Depends on:** T38.

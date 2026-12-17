@@ -18,6 +18,7 @@ from app.db.enums import (
     SongVariantStatus,
 )
 from app.modules.catalogue.service import CatalogueService
+from app.modules.observability.service import record_processing_job, record_upload
 from app.modules.uploads.manifest import (
     FMP4_MEDIA_CONTENT_TYPE,
     IMMUTABLE_MEDIA_CACHE_CONTROL,
@@ -223,6 +224,7 @@ def publish_asset_renditions(
     if commit:
         session.commit()
 
+    record_processing_job("ready")
     return {
         "asset_id": str(asset.id),
         "status": "ready",
@@ -284,6 +286,8 @@ def mark_asset_rejected(
 
     if commit:
         session.commit()
+    record_upload("rejected")
+    record_processing_job("failed")
     return {"asset_id": str(asset.id), "status": "rejected", "reason": safe_reason}
 
 
@@ -315,6 +319,7 @@ def mark_asset_processing_failed(
 
     if commit:
         session.commit()
+    record_processing_job("failed")
     return {"asset_id": str(asset.id), "status": "failed", "reason": safe_reason}
 
 

@@ -32,3 +32,7 @@ cd backend && .venv311/bin/celery -A app.worker.celery_app:celery_app worker --l
 - FastAPI handlers enqueue through the `ProcessingQueue` Protocol (`get_processing_queue` DI):
   - `CeleryProcessingQueue` (default in production/runtime): dispatches `uploads.process_upload` to the `transcode` queue and maps broker failures to `QueueError` (`503 queue_unavailable`).
   - `InMemoryProcessingQueue`: test double used in unit and API tests.
+
+## Worker Metrics Path
+- Upload processing tasks record `processing_jobs_total` (`ready`, `failed`, `retried`) and `processing_duration_seconds` (`probe`, `transcode`, `package`, `upload`) inside the worker process (`app.modules.observability.service`).
+- Because Celery workers run in separate OS processes from FastAPI, scrape worker metrics either via a dedicated internal worker Prometheus HTTP server or `prometheus_client` multiprocess mode (`PROMETHEUS_MULTIPROC_DIR`); `celery_queue_depth` (`default`, `transcode`) is sampled from Redis directly by `GET /metrics`.
