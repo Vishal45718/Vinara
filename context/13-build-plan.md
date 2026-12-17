@@ -45,7 +45,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T34 | Search page | 7 | [x] |
 | T35 | Artist, album and playlist pages | 7 | [x] |
 | T36 | Persistent audio player UI | 7 | [x] |
-| T37 | Artist upload dashboard | 7 | [ ] |
+| T37 | Artist upload dashboard | 7 | [x] |
 | T38 | Structured logging and error handling | 8 | [ ] |
 | T39 | Metrics | 8 | [ ] |
 | T40 | Error tracking | 8 | [ ] |
@@ -365,7 +365,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** FE; `make e2e`.
 - **Acceptance:** keyboard and media keys work; playback persists across navigation; events are emitted.
 
-### T37 — Artist upload dashboard  [ ]
+### T37 — Artist upload dashboard  [x]
 - **Objective:** UI for uploading and tracking songs.
 - **Files:** `F/app/(app)/studio/**`, components, e2e.
 - **Depends on:** T10, T13, T32.

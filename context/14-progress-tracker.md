@@ -3,13 +3,14 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T36 — Persistent audio player UI.
-- **Next task (exact):** **T37 — Artist upload dashboard.**
-- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, and migrations `0001`–`0007` create the core tables, upload/search/analytics tables, and playlists. Authentication, catalogue, upload/streaming, search/discovery, and playlist CRUD modules are implemented. T19's web HLS playback engine is in the working tree; Chromium E2E verification remains pending. Domain and request validation errors map to the JSON error envelope.
+- - **Last completed task:** T37 — Artist upload dashboard.
+- **Next task (exact):** **T38 — Structured logging and error handling.**
+- Backend runs (`/health`, `/ready`), a PostgreSQL-backed pytest harness exists, and migrations `0001`–`0009` create the core tables, upload/search/analytics tables, playlists, likes, and follows. Authentication, catalogue, upload/streaming, search/discovery, playlist CRUD, and the artist upload dashboard are implemented. Domain and request validation errors map to the JSON error envelope.
 
 ## Completed tasks
 | Task | Date | Summary |
 |---|---|---|
+| T37 | 2026-12-17 | Added typed upload/list API helpers (`lib/api/uploads.ts`, `types.ts`, `api.ts`) and `/studio` role-gated artist dashboard (`components/studio/ArtistStudio.tsx`) with metadata/file validation, direct presigned PUT progress, SHA-256 completion, status polling, READY/FAILED/PROCESSING displays, and FAILED retry; linked Studio in desktop/mobile navigation. Added pinned `tsx==4.23.16` unit-test runner plus API unit tests and Playwright role/upload/retry coverage. Frontend lint, typecheck, build, 21 unit tests, and 21 Playwright E2E tests pass. Backend Ruff/mypy pass; full PostgreSQL/Redis pytest reached 395 passed / 4 skipped / 4 existing failures (three fixture tuple mismatches and one stale preferences expectation). |
 | T36 | 2026-12-17 | Wired persistent bottom `PlayerBar` (`components/layout/PlayerBar.tsx`) and `QueueDrawer` (`components/player/QueueDrawer.tsx`) with semantic tokens (`hover:text-content` fix), accessible seek/volume sliders, `auto|64|128|320` quality cap selector, queue jump/reorder/remove/clear, stream error retry/dismiss alert, `Space`/`m` keyboard shortcuts, `navigator.mediaSession` metadata/actions, `PlaybackSessionTracker` (`lib/player/tracking.ts`) + `PlaybackEventBuffer` (`lib/player/events.ts`, unbound `fetch` fix) emitting `start`/`complete`/`skip`/`stop` events, `PlaybackEngine` `version`/`stop`/`clearError` (`lib/player/engine.ts`, `hooks/usePlayer.ts`), `getAccessToken()` token wiring in `PlayerProvider`, plus unit tests (`tracking.test.ts`) and Playwright E2E (`e2e/player-ui.spec.ts`). Frontend `lint`, `typecheck`, `build`, unit tests (`19/19`), Playwright E2E (`19/19`), and backend `ruff`/`mypy`/non-DB `pytest` (`210 passed, 2 skipped` for unreachable MinIO, `191 deselected`) pass; DB/Redis tests were not run because PostgreSQL 16 (`localhost:5433`) and Valkey/Redis (`localhost:6379`) are not running. |
 | T35 | 2026-12-17 | Added typed API helpers (`frontend/src/lib/api/{artists,catalogue,playlists}.ts`, updated `types.ts`, `api.ts`), `lib/format.ts`, `hooks/useLikedSongs.ts`, reusable `components/catalogue/{TrackRow,NotFoundState}.tsx`, `ArtistDetailView`, `AlbumDetailView`, `PlaylistsIndexView`, and `PlaylistDetailView` (semantic tokens only, optimistic follow/like/reorder/remove with rollback, playlist CRUD + song add/reorder/remove, 404/empty/error states), wired App Router pages + `not-found.tsx` under `app/(app)/{artists/[artistId],albums/[albumId],playlists,playlists/[playlistId]}`, updated `HomeFeed`/`SearchView` album links and `context/10-ui-design-guidelines.md`, and added unit tests (`catalogue.test.ts`, `format.test.ts`) + Playwright E2E (`e2e/detail-pages.spec.ts`). Frontend `lint`, `typecheck`, `build`, unit tests (`16/16`), Playwright E2E (`17/17`), and backend `ruff`/`mypy`/non-DB `pytest` (`210 passed, 2 skipped` for unreachable MinIO, `191 deselected`) pass; DB/Redis tests were not run because PostgreSQL 16 (`localhost:5433`) and Valkey/Redis (`localhost:6379`) are not running. |
 | T34 | 2026-12-17 | Added search API client (`frontend/src/lib/api/search.ts`, types in `types.ts`), `SearchView` (`components/search/SearchView.tsx`) with debounced/submit query input, `all|songs|artists|albums` filter tabs, `usePlayerContext().setQueue` playback triggers, `Load more` pagination, `Skeleton` loading, `EmptyState`, and error retry, wired into `app/(app)/search/page.tsx`, plus unit tests (`lib/api/__tests__/search.test.ts`) and Playwright E2E tests (`e2e/search.spec.ts`). Frontend unit tests (`5/5`), Playwright (`3/3`), and backend checks (`210` non-DB unit tests) pass; DB/Redis tests (`193` deselected) were not run because PostgreSQL 16 (5433) and Redis (6379) are not running. |
@@ -382,8 +383,27 @@ Environment note: Docker is unavailable, so PostgreSQL 16.16 was installed with 
 - Playwright requires local loopback access for its configured Next.js web server; the sandbox-restricted attempt exited early, and the permitted rerun passed.
 - Frontend npm install reported 10 dependency audit findings (5 moderate, 4 high, 1 critical), including a warning for the existing pinned Next.js 15.1.3; dependency updates are outside T19 scope.
 
+## T37 — files created or modified
+- Created: `frontend/src/lib/api/uploads.ts`, `frontend/src/lib/api/__tests__/uploads.test.ts`, `frontend/src/app/(app)/studio/page.tsx`, `frontend/src/components/studio/ArtistStudio.tsx`, `frontend/e2e/studio.spec.ts`.
+- Modified: `frontend/src/lib/api/types.ts`, `frontend/src/lib/api.ts`, `frontend/src/components/layout/{Sidebar,MobileNav}.tsx`, `frontend/package.json`, `frontend/package-lock.json`, `context/{10-ui-design-guidelines,12-library-and-dependency-notes,13-build-plan,14-progress-tracker}.md`.
+- No backend or database files changed.
+
+## T37 — commands executed and results
+| Command | Result |
+|---|---|
+| Environment check (`localhost:5433` PostgreSQL, `localhost:6379` Valkey/Redis, `backend/.venv311` Python 3.11.18) | Passed: PostgreSQL reachable, Valkey/Redis reachable, Python 3.11.18 confirmed. |
+| `cd frontend && npm run lint` | Passed; no ESLint warnings. |
+| `cd frontend && npm run typecheck` | Passed. |
+| `cd frontend && npm run build` | Passed; `/studio` generated. |
+| `cd frontend && npm test` | Passed; 21 frontend unit tests. |
+| `cd frontend && npm run e2e` | Passed; 21 Playwright tests. |
+| `cd backend && .venv311/bin/ruff format --check .` | Passed; 167 files already formatted. |
+| `cd backend && .venv311/bin/ruff check .` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 107 source files. |
+| Full PostgreSQL/Redis pytest | 395 passed, 4 skipped, 4 failed in pre-existing backend expectations: 3 tests unpack `db_client` as `(client, db)` although the fixture now yields `TestClient`; 1 auth test expects preferences `{}` while the implemented default preferences are returned. No T37 backend files are involved. |
+
 ## Next task
-**T20 — Playback controls and queue state.**
+**T38 — Structured logging and error handling.**
 
 ## T26 — files created or modified
 - Created: `backend/alembic/versions/0007_playlists.py`, `backend/app/modules/playlists/{models,schemas,repository,service,router}.py`, `backend/tests/playlists/{__init__,test_playlist_schemas,test_playlists_api}.py`.

@@ -252,3 +252,61 @@ export interface FollowedArtistsPage {
   items: FollowedArtistItem[];
   next_cursor: string | null;
 }
+
+export type SongStatus = "UPLOADING" | "PROCESSING" | "READY" | "FAILED";
+
+export interface UploadInitRequest {
+  title?: string | null;
+  album_id?: string | null;
+  track_number?: number | null;
+  disc_number?: number;
+  explicit?: boolean;
+  genre?: string | null;
+  language?: string | null;
+  release_date?: string | null;
+  artists?: Array<{ artist_id: string; role: "primary" | "featured" }>;
+  file_name: string;
+  content_type: string;
+  size_bytes: number;
+  song_id?: string | null;
+}
+
+export interface PresignedUploadInstruction {
+  method: "PUT";
+  url: string;
+  headers: Record<string, string>;
+  expires_at: string;
+}
+
+export interface UploadInitResponse {
+  song_id: string;
+  version: number;
+  asset_id: string;
+  upload: PresignedUploadInstruction;
+  status: SongStatus;
+}
+
+export interface UploadCompleteRequest {
+  asset_id: string;
+  sha256?: string;
+}
+
+export interface UploadCompleteResponse {
+  song_id: string;
+  status: SongStatus;
+}
+
+export interface UploadRetryResponse {
+  song_id: string;
+  asset_id: string;
+  status: SongStatus;
+}
+
+export interface ArtistDashboardSong extends SongPublicRead {
+  status: SongStatus;
+  status_reason: string | null;
+  track_number: number | null;
+  disc_number: number;
+  created_at: string;
+  updated_at: string;
+}

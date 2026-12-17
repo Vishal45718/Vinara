@@ -37,6 +37,7 @@ FFmpeg/ffprobe: system binary (installed in the backend Docker image; developers
 | @playwright/test | 1.49.1 | E2E tests. |
 | hls.js | 1.7.3 | Browser HLS playback through Media Source Extensions in T19; native HLS is feature-detected first. Pinned to the official upstream release. |
 | @types/* | see lockfile | Types. |
+| tsx | 4.23.16 | TypeScript unit-test runner for frontend `node:test` suites in T37. |
 **Planned:** a small state store such as `zustand` for the player/queue if React context proves insufficient (T20, decide in the task); no UI kit, to avoid hidden styling dependencies.
 Fonts: system stack; no `next/font/google` (avoids build-time network).
 

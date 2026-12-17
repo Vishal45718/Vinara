@@ -19,6 +19,9 @@ export function Sidebar() {
         <NavLink href="/">Home</NavLink>
         <NavLink href="/search">Search</NavLink>
         <NavLink href="/playlists">Your playlists</NavLink>
+        {status === "authenticated" && user && (user.role === "artist" || user.role === "admin") ? (
+          <NavLink href="/studio">Artist studio</NavLink>
+        ) : null}
       </nav>
       <div className="mt-auto flex flex-col gap-1 text-sm">
         {status === "authenticated" && user ? (

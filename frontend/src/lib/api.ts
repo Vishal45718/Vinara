@@ -5,4 +5,5 @@ export * as catalogueApi from "./api/catalogue";
 export * as discoveryApi from "./api/discovery";
 export * as playlistsApi from "./api/playlists";
 export * as searchApi from "./api/search";
+export * as uploadsApi from "./api/uploads";
 export * from "./api/types";

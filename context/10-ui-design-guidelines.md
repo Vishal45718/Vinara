@@ -37,7 +37,7 @@ System font stack (no network fonts, so builds work offline): `Avenir Next`, `Se
 - Left-aligned content; max line length ≈ 65–75 characters for prose.
 
 ## Components (`src/components/ui`)
-`Button` (primary/secondary/ghost), `Input` (always labelled), `Cover`, `EmptyState`, `PageHeader`, `Skeleton`, `Toast`, `Dialog`. Add new primitives here before using one-off markup twice. Feature components live in `src/components/<feature>` (`catalogue/TrackRow`, `catalogue/NotFoundState`, `artists/ArtistDetailView`, `albums/AlbumDetailView`, `playlists/PlaylistsIndexView`, `playlists/PlaylistDetailView`, `discovery/HomeFeed`, `search/SearchView`, `player/PlayerProvider`, `player/QueueDrawer`).
+`Button` (primary/secondary/ghost), `Input` (always labelled), `Cover`, `EmptyState`, `PageHeader`, `Skeleton`, `Toast`, `Dialog`. Add new primitives here before using one-off markup twice. Feature components live in `src/components/<feature>` (`catalogue/TrackRow`, `catalogue/NotFoundState`, `artists/ArtistDetailView`, `albums/AlbumDetailView`, `playlists/PlaylistsIndexView`, `playlists/PlaylistDetailView`, `discovery/HomeFeed`, `search/SearchView`, `studio/ArtistStudio`, `player/PlayerProvider`, `player/QueueDrawer`).
 
 ## Interaction and motion
 - Motion only to explain a change (menu opening, play state). No decorative entrance animations. `prefers-reduced-motion` is respected globally.
