@@ -1,4 +1,4 @@
-# Sonara
+# Vinara
 
 A music streaming platform in the style of mainstream streaming apps: artists upload, listeners search and play (adaptive HLS at 64/128/320 kbps), build playlists, like songs and follow artists, and artists get play analytics. Built as a **modular monolith** and developed in small, verifiable tasks, many of them by AI coding agents.
 
