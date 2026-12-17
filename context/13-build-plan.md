@@ -44,7 +44,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T33 | Home and discovery pages | 7 | [x] |
 | T34 | Search page | 7 | [x] |
 | T35 | Artist, album and playlist pages | 7 | [x] |
-| T36 | Persistent audio player UI | 7 | [ ] |
+| T36 | Persistent audio player UI | 7 | [x] |
 | T37 | Artist upload dashboard | 7 | [ ] |
 | T38 | Structured logging and error handling | 8 | [ ] |
 | T39 | Metrics | 8 | [ ] |
@@ -357,7 +357,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** FE; `make e2e`.
 - **Acceptance:** actions persist after reload; private playlist shows not-found to others.
 
-### T36 — Persistent audio player UI  [ ]
+### T36 — Persistent audio player UI  [x]
 - **Objective:** Fully wired bottom player.
 - **Files:** `F/components/layout/PlayerBar.tsx`, `F/components/player/*`, e2e.
 - **Depends on:** T20, T21, T31.

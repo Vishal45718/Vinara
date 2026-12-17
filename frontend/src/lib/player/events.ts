@@ -40,7 +40,7 @@ export class PlaybackEventBuffer {
     this.getAccessToken = options.getAccessToken;
     this.maxBatchSize = Math.min(options.maxBatchSize ?? DEFAULT_MAX_BATCH_SIZE, DEFAULT_MAX_BATCH_SIZE);
     this.storageKey = options.storageKey ?? DEFAULT_STORAGE_KEY;
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.fetchImpl = options.fetchImpl ?? ((input, init) => fetch(input, init));
     this.restore();
   }
 
@@ -62,7 +62,8 @@ export class PlaybackEventBuffer {
     try {
       while (this.queue.length > 0) {
         const batch = this.queue.slice(0, this.maxBatchSize);
-        const response = await this.fetchImpl(`${this.apiBaseUrl}/playback/events`, {
+        const fetchFn = this.fetchImpl;
+        const response = await fetchFn(`${this.apiBaseUrl}/playback/events`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

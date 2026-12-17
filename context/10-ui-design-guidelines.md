@@ -37,14 +37,14 @@ System font stack (no network fonts, so builds work offline): `Avenir Next`, `Se
 - Left-aligned content; max line length ≈ 65–75 characters for prose.
 
 ## Components (`src/components/ui`)
-`Button` (primary/secondary/ghost), `Input` (always labelled), `Cover`, `EmptyState`, `PageHeader`, `Skeleton`, `Toast`, `Dialog`. Add new primitives here before using one-off markup twice. Feature components live in `src/components/<feature>` (`catalogue/TrackRow`, `catalogue/NotFoundState`, `artists/ArtistDetailView`, `albums/AlbumDetailView`, `playlists/PlaylistsIndexView`, `playlists/PlaylistDetailView`, `discovery/HomeFeed`, `search/SearchView`).
+`Button` (primary/secondary/ghost), `Input` (always labelled), `Cover`, `EmptyState`, `PageHeader`, `Skeleton`, `Toast`, `Dialog`. Add new primitives here before using one-off markup twice. Feature components live in `src/components/<feature>` (`catalogue/TrackRow`, `catalogue/NotFoundState`, `artists/ArtistDetailView`, `albums/AlbumDetailView`, `playlists/PlaylistsIndexView`, `playlists/PlaylistDetailView`, `discovery/HomeFeed`, `search/SearchView`, `player/PlayerProvider`, `player/QueueDrawer`).
 
 ## Interaction and motion
 - Motion only to explain a change (menu opening, play state). No decorative entrance animations. `prefers-reduced-motion` is respected globally.
 - Visible keyboard focus (accent outline). Buttons are real `<button>`s; the progress bar is an accessible slider once interactive (T36). Media keys and `navigator.mediaSession` supported in T36.
 - Hover is a bonus, never the only affordance (touch devices).
 
-T19 adds the playback engine and a development-only `/player-test` harness; it is hidden in production and uses these semantic color tokens. `PlayerBar` remains a placeholder until the controls are wired in T36.
+T19 adds the playback engine and a development-only `/player-test` harness; it is hidden in production and uses these semantic color tokens. `PlayerBar` (`components/layout/PlayerBar.tsx`) and `QueueDrawer` (`components/player/QueueDrawer.tsx`) are wired in T36 with accessible seek/volume sliders, quality selector, Media Session API, keyboard shortcuts, error retry/dismiss, and playback event emission.
 
 ## Content and copy
 Plain, specific, sentence case. Name actions by what happens ("Create playlist", "Save changes"); keep names identical through a flow. Errors say what happened and what to do next, without apologising. Empty states say what will appear and how to fill it. Loading uses skeletons shaped like the final content.
