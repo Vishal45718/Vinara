@@ -72,3 +72,41 @@ class PlaylistSong(Base):
         ),
         Index("ix_playlist_songs_song_id", "song_id"),
     )
+
+
+class LikedSong(Base):
+    __tablename__ = "liked_songs"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    song_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("songs.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        Index("ix_liked_songs_user_created", "user_id", text("created_at DESC")),
+        Index("ix_liked_songs_song_id", "song_id"),
+    )
+
+
+class FollowedArtist(Base):
+    __tablename__ = "followed_artists"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    artist_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("artists.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        Index("ix_followed_artists_user_created", "user_id", text("created_at DESC")),
+        Index("ix_followed_artists_artist_id", "artist_id"),
+    )

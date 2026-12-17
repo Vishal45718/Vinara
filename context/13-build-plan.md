@@ -27,20 +27,20 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T16 | FFmpeg AAC renditions as HLS (fMP4) | 3 | [x] |
 | T17 | Manifests, rendition persistence, failure handling, cleanup | 3 | [x] |
 | T18 | Authorised streaming: signed manifest URLs | 4 | [x] |
-| T19 | Web HLS playback engine | 4 | [ ] |
-| T20 | Playback controls and queue state | 4 | [ ] |
-| T21 | Playback event ingestion | 4 | [ ] |
-| T22 | Play rollups and artist royalty analytics | 4 | [ ] |
-| T23 | Search abstraction and PostgreSQL search | 5 | [ ] |
-| T24 | Trending songs | 5 | [ ] |
+| T19 | Web HLS playback engine | 4 | [x] |
+| T20 | Playback controls and queue state | 4 | [x] |
+| T21 | Playback event ingestion | 4 | [x] |
+| T22 | Play rollups and artist royalty analytics | 4 | [x] |
+| T23 | Search abstraction and PostgreSQL search | 5 | [x] |
+| T24 | Trending songs | 5 | [x] |
 | T25 | Artist and album discovery | 5 | [x] |
 | T26 | Playlist CRUD | 6 | [x] |
 | T27 | Playlist song management | 6 | [x] |
-| T28 | Liked songs | 6 | [ ] |
-| T29 | Followed artists | 6 | [ ] |
-| T30 | Profile and preferences | 6 | [ ] |
-| T31 | Frontend design system and responsive layout | 7 | [ ] |
-| T32 | API client and authentication pages | 7 | [ ] |
+| T28 | Liked songs | 6 | [x] |
+| T29 | Followed artists | 6 | [x] |
+| T30 | Profile and preferences | 6 | [x] |
+| T31 | Frontend design system and responsive layout | 7 | [x] |
+| T32 | API client and authentication pages | 7 | [x] |
 | T33 | Home and discovery pages | 7 | [ ] |
 | T34 | Search page | 7 | [ ] |
 | T35 | Artist, album and playlist pages | 7 | [ ] |
@@ -290,7 +290,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check && pytest -m db`.
 - **Acceptance:** positions stay contiguous after any sequence of operations (property-style test); duplicates → 409.
 
-### T28 — Liked songs  [ ]
+### T28 — Liked songs  [x]
 - **Objective:** Like/unlike and list.
 - **Files:** `B/modules/playlists/{library_*}.py`, migration `liked_songs`, tests.
 - **Depends on:** T09.
@@ -298,7 +298,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check && pytest -m db`.
 - **Acceptance:** repeats are idempotent (204); list ordered by like time; unauthenticated → 401.
 
-### T29 — Followed artists  [ ]
+### T29 — Followed artists  [x]
 - **Objective:** Follow/unfollow and list.
 - **Files:** same module as T28, migration `followed_artists`, tests.
 - **Depends on:** T06.
@@ -306,7 +306,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check && pytest -m db`.
 - **Acceptance:** counts consistent after concurrent follow/unfollow test; cannot follow nonexistent artist.
 
-### T30 — Profile and preferences  [ ]
+### T30 — Profile and preferences  [x]
 - **Objective:** `PATCH /users/me` and validated preferences.
 - **Files:** `B/modules/users/*`, tests.
 - **Depends on:** T05.
@@ -317,7 +317,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 ---
 # Phase 7 — Frontend
 
-### T31 — Frontend design system and responsive layout  [ ]
+### T31 — Frontend design system and responsive layout  [x]
 - **Objective:** Production-quality primitives and mobile navigation.
 - **Files:** `F/components/ui/*`, `F/components/layout/*`, `F/app/globals.css`, e2e tests.
 - **Depends on:** T01.
@@ -325,7 +325,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** FE; `make e2e`.
 - **Acceptance:** no hardcoded colors (grep check in test); keyboard operable; layout verified at 375/768/1280 px.
 
-### T32 — API client and authentication pages  [ ]
+### T32 — API client and authentication pages  [x]
 - **Objective:** Typed API client, login/register flows, session handling.
 - **Files:** `F/lib/api/*`, `F/app/(auth)/*`, `F/hooks/useSession.ts`, e2e.
 - **Depends on:** T05, T31.

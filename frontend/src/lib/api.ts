@@ -1,2 +1,3 @@
-/** Base URL of the Sonara API. Typed API client arrives with the first endpoint task (T04). */
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+export { API_BASE_URL, ApiRequestError, apiFetch, parseApiErrorBody } from "./api/client";
+export * as authApi from "./api/auth";
+export * from "./api/types";

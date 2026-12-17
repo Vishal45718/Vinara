@@ -12,6 +12,7 @@ from app.core.errors import ConflictError, NotFoundError
 from app.db.enums import UserRole
 from app.modules.users.models import User
 from app.modules.users.repository import UserRepository
+from app.modules.users.schemas import UserPreferences, UserPreferencesPatch
 
 
 class UserService:
@@ -60,6 +61,25 @@ class UserService:
             self._session.flush()
         if commit:
             self._session.commit()
+        return user
+
+    def update_profile(
+        self,
+        user: User,
+        *,
+        display_name: str | None = None,
+        preferences: UserPreferencesPatch | None = None,
+    ) -> User:
+        """Update the authenticated user's display name and/or validated preferences."""
+        if display_name is not None:
+            user.display_name = display_name
+        if preferences is not None:
+            current = dict(user.preferences) if isinstance(user.preferences, dict) else {}
+            updates = preferences.model_dump(exclude_none=True)
+            merged = UserPreferences.model_validate({**current, **updates})
+            user.preferences = merged.model_dump()
+        self._session.commit()
+        self._session.refresh(user)
         return user
 
 
