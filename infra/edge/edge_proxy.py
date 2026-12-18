@@ -11,6 +11,7 @@ import logging
 import os
 import re
 import signal
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from http import HTTPStatus
@@ -63,6 +64,7 @@ class EdgeConfig:
     origin_secret_access_key: str = ""
     origin_bucket: str = "sonara-media"
     signing_secret: str = "change-me-stream-secret-local-only"  # noqa: S105
+    previous_signing_secrets: tuple[str, ...] = ()
     cors_allow_origin: str = "http://localhost:3000"
     origin_timeout_seconds: float = 10.0
 
@@ -83,6 +85,11 @@ class EdgeConfig:
             signing_secret=os.environ.get(
                 "STREAM_SIGNING_SECRET", "change-me-stream-secret-local-only"
             ),
+            previous_signing_secrets=tuple(
+                item.strip()
+                for item in os.environ.get("STREAM_PREVIOUS_SIGNING_SECRETS", "").split(",")
+                if item.strip()
+            ),
             cors_allow_origin=first_origin,
             origin_timeout_seconds=float(os.environ.get("EDGE_ORIGIN_TIMEOUT_SECONDS", "10.0")),
         )
@@ -96,10 +103,15 @@ def redact_edge_path(raw_path: str) -> str:
 def verify_stream_path(
     raw_path: str,
     *,
-    secret: str,
+    secret: str | Sequence[str],
     now_ts: int | None = None,
 ) -> EdgeVerifiedPath:
     """Validate `/s/<token>/media/<song_id>/v<ver>/<codec>/...` against HMAC, expiry, and cap."""
+    secrets = (secret,) if isinstance(secret, str) else tuple(s for s in secret if s)
+    if not secrets:
+        raise EdgeForbiddenError(
+            "Stream signing secret is not configured.", code="invalid_stream_token"
+        )
     parsed_path = urlparse(raw_path).path
     if (
         not parsed_path
@@ -152,9 +164,17 @@ def verify_stream_path(
 
     prefix = f"media/{song_id}/v{version}/{codec}/"
     payload = f"{STREAM_TOKEN_VERSION}|{exp_ts}|{max_kbps}|{prefix}".encode()
-    digest = hmac.new(secret.encode("utf-8"), payload, hashlib.sha256).digest()
-    expected_sig = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
-    if not hmac.compare_digest(sig, expected_sig):
+    if not any(
+        hmac.compare_digest(
+            sig,
+            base64.urlsafe_b64encode(
+                hmac.new(key.encode("utf-8"), payload, hashlib.sha256).digest()
+            )
+            .rstrip(b"=")
+            .decode("ascii"),
+        )
+        for key in secrets
+    ):
         raise EdgeForbiddenError("Invalid stream signature.", code="invalid_stream_token")
 
     current_ts = int(datetime.now(UTC).timestamp()) if now_ts is None else now_ts
@@ -336,7 +356,10 @@ def make_edge_server(config: EdgeConfig) -> ThreadingHTTPServer:
                 return
 
             try:
-                verified = verify_stream_path(self.path, secret=config.signing_secret)
+                verified = verify_stream_path(
+                    self.path,
+                    secret=(config.signing_secret, *config.previous_signing_secrets),
+                )
             except EdgeForbiddenError as exc:
                 self._send_json(
                     HTTPStatus.FORBIDDEN,

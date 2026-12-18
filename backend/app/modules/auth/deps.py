@@ -27,7 +27,7 @@ def get_current_user(
     if credentials is None:
         raise AuthenticationError("A valid access token is required.", code="invalid_token")
     user_id, _token_role = decode_access_token(
-        credentials.credentials, request.app.state.settings.jwt_secret_key
+        credentials.credentials, request.app.state.settings.jwt_verification_keys
     )
     user = UserService(db).get_by_id(user_id)
     if user is None or not user.is_active:
@@ -47,7 +47,7 @@ def get_optional_current_user(
     if credentials is None:
         return None
     user_id, _token_role = decode_access_token(
-        credentials.credentials, request.app.state.settings.jwt_secret_key
+        credentials.credentials, request.app.state.settings.jwt_verification_keys
     )
     user = UserService(db).get_by_id(user_id)
     if user is None or not user.is_active:

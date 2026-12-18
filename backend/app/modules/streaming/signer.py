@@ -6,6 +6,7 @@ import base64
 import hashlib
 import hmac
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
@@ -81,11 +82,12 @@ def _compute_signature(secret: bytes, *, exp_ts: int, max_kbps: int, prefix: str
 def verify_signed_stream_path(
     raw_path: str,
     *,
-    secret: str,
+    secret: str | Sequence[str],
     now_ts: int | None = None,
 ) -> VerifiedStreamRequest:
     """Validate `/s/<token>/media/<song_id>/v<ver>/<codec>/...` against HMAC, expiry, and cap."""
-    if not secret:
+    secrets = (secret,) if isinstance(secret, str) else tuple(s for s in secret if s)
+    if not secrets or any(not s for s in secrets):
         raise ValueError("Stream signing secret must not be empty.")
     parsed_path = urlparse(raw_path).path
     if (
@@ -136,10 +138,15 @@ def verify_signed_stream_path(
         raise StreamTokenError()
 
     prefix = f"media/{song_id_str}/v{version}/{codec}/"
-    expected_sig = _compute_signature(
-        secret.encode("utf-8"), exp_ts=exp_ts, max_kbps=max_kbps, prefix=prefix
-    )
-    if not hmac.compare_digest(sig, expected_sig):
+    if not any(
+        hmac.compare_digest(
+            sig,
+            _compute_signature(
+                key.encode("utf-8"), exp_ts=exp_ts, max_kbps=max_kbps, prefix=prefix
+            ),
+        )
+        for key in secrets
+    ):
         raise StreamTokenError()
 
     current_ts = int(datetime.now(UTC).timestamp()) if now_ts is None else now_ts
@@ -167,7 +174,14 @@ def verify_signed_stream_path(
 class HmacEdgeStreamSigner:
     """Signs CDN/edge path-prefix HLS URLs using HMAC-SHA256 bound to song, version, and cap."""
 
-    def __init__(self, *, base_url: str, secret: str, default_ttl_seconds: int = 300) -> None:
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        secret: str,
+        previous_secrets: Sequence[str] = (),
+        default_ttl_seconds: int = 300,
+    ) -> None:
         cleaned_base = base_url.strip().rstrip("/")
         if not cleaned_base or not cleaned_base.startswith(("http://", "https://")):
             raise ValueError("CDN base URL must start with http:// or https://.")
@@ -178,6 +192,9 @@ class HmacEdgeStreamSigner:
         self._base_url = cleaned_base
         self._secret = secret
         self._secret_bytes = secret.encode("utf-8")
+        self._verification_secrets = tuple(
+            dict.fromkeys([secret, *(s for s in previous_secrets if s)])
+        )
         self._default_ttl_seconds = default_ttl_seconds
 
     @classmethod
@@ -185,6 +202,7 @@ class HmacEdgeStreamSigner:
         return cls(
             base_url=settings.cdn_base_url,
             secret=settings.stream_signing_secret,
+            previous_secrets=settings.stream_previous_signing_secrets,
             default_ttl_seconds=settings.stream_url_ttl_seconds,
         )
 
@@ -222,4 +240,4 @@ class HmacEdgeStreamSigner:
 
     def verify_path(self, raw_path: str, *, now: datetime | None = None) -> VerifiedStreamRequest:
         now_ts = int(now.timestamp()) if now is not None else None
-        return verify_signed_stream_path(raw_path, secret=self._secret, now_ts=now_ts)
+        return verify_signed_stream_path(raw_path, secret=self._verification_secrets, now_ts=now_ts)

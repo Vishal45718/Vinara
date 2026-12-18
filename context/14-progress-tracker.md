@@ -3,13 +3,14 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T42 — Health and readiness hardening.
-- **Next task (exact):** **T43 — Security review.**
+- **Last completed task:** T43 — Security review.
+- **Next task (exact):** **T44 — Integration and end-to-end test suite.**
 - Backend runs (`/health`, `/ready`, `/metrics`), optional Sentry-compatible API/worker reporting and Next.js reporting are configured; a PostgreSQL-backed pytest harness exists, and migrations `0001`–`0009` create the core tables, upload/search/analytics tables, playlists, likes, and follows. Authentication, catalogue, upload/streaming, search/discovery, playlist CRUD, artist upload dashboard, structured JSON/console logging with `X-Request-ID` correlation, JSON error envelopes, and bounded-label Prometheus metrics with protected `/metrics` are implemented.
 
 ## Completed tasks
 | Task | Date | Summary |
 |---|---|---|
+| T43 | 2026-12-18 | Conducted systematic security review (`docs/security-review.md`) against `context/08-security.md` and OWASP API Top 10; added dual-key rotation support for JWT (`JWT_PREVIOUS_SECRET_KEYS`) and CDN stream signing (`STREAM_PREVIOUS_SIGNING_SECRETS` across API, `HmacEdgeStreamSigner`, and `infra/edge/edge_proxy.py`); added CSP and hardening headers (`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`) in `frontend/next.config.ts` and baseline `X-Content-Type-Options`/`Referrer-Policy` in `backend/app/core/middleware.py`; ran `pip-audit`, `npm audit`, secrets/sink scans, and endpoint authorization audit, recording accepted-risk/ticketed dependency advisories (`starlette==0.41.3`, `next==15.1.3`, `@sentry/nextjs==9.47.2`, dev tools). Added `tests/test_security_review.py` (5 passed) and `frontend/e2e/security-headers.spec.ts`. Backend Ruff/mypy (116 files), frontend lint/typecheck/build/unit (21/21), and Playwright security/design-system E2E (3/3) pass; full PostgreSQL/Redis pytest: 439 passed, 4 MinIO skips, and the 4 known pre-existing failures from T40–T42. |
 | T42 | 2026-12-18 | Hardened liveness/readiness: `/ready` probes PostgreSQL, Redis, both S3 buckets via `HEAD Bucket`, and a responding Celery worker through `READINESS_CHECKS`; DB pool/connect/query, Redis sockets, S3, and broker/ping operations use bounded timeouts. Both routes set `Cache-Control: no-store`, retain request-ID/metrics middleware, remain unauthenticated, and return only generic per-check status. Added API/worker Compose healthchecks, operations documentation, and tests for live PostgreSQL/Redis success, each dependency failure, timeout, S3 adapter mapping, worker no-response, and auth/header behavior. Ruff format/lint and mypy pass; focused health/storage tests: 18 passed. Full PostgreSQL/Redis pytest: 434 passed, 4 MinIO skips, and the same 4 known failures recorded under T40/T41. |
 | T41 | 2026-12-18 | Added atomic Redis fixed-window limits (hashed peer IP for auth/anonymous search, user ID for authenticated writes/search/events), daily artist upload count/byte quotas, standard 429 + `Retry-After`, per-class fail policy, and runtime settings. Routed enforcement through API dependencies with core counter/quota service kept independent of auth modules. Added fake-clock, Redis, HTTP-envelope, Redis-outage, and PostgreSQL-backed API coverage. Ruff format/lint and mypy pass; `pytest -m redis` passes (11 passed, 1 MinIO skip); full PostgreSQL/Redis pytest reports 425 passed, 4 MinIO skips, and the same 4 known failures recorded under T40 (stale preferences expectation and three db_client tuple mismatches). Frontend typecheck/lint/build and 21 unit tests pass; no frontend files changed, so Playwright was not applicable. |
 | T40 | 2026-12-18 | Added pinned `sentry-sdk==3.1.0` and `@sentry/nextjs==9.47.2`; environment-gated API/worker/Next.js capture with release/environment tags, opaque request/user/task correlation, request-body/header/breadcrumb/local-variable/query scrubbing, and frontend source-map/telemetry upload disabled. Added `.env.example`, `.gitignore` for secrets/runtime artifacts, updated observability/dependency docs, and 8 unit/API/DB/Redis tests in `tests/observability/test_error_tracking.py`. Ruff formatting/lint, `mypy app` (113 files), focused T40 tests (8 passed), frontend typecheck/lint/build pass (Sentry notes its client config file is deprecated for future Turbopack builds; current Next.js production build passes). Full PostgreSQL/Redis pytest: 419 passed, 4 MinIO skips, 4 known pre-existing failures (`tests/auth/test_tokens.py:84`, `tests/playlists/test_followed_artists.py:43`, `tests/playlists/test_liked_songs.py:43`, `tests/users/test_profile_and_preferences.py:72`). |
@@ -63,6 +64,26 @@ Update this file at the end of every task. Never record a command as passed unle
 | `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest tests/observability/test_metrics.py -rs` | Passed; 6 passed, 1 third-party Starlette deprecation warning. |
 | `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest -rs` | `411 passed, 4 skipped, 4 failed` (`4 skipped` are `@pytest.mark.storage` MinIO tests; the 4 failures are pre-existing from T28–T30: `tests/auth/test_tokens.py:84`, `tests/playlists/test_followed_artists.py:43`, `tests/playlists/test_liked_songs.py:43`, and `tests/users/test_profile_and_preferences.py:72`). |
 
+
+## T43 — files created or modified
+- Created: `docs/security-review.md`, `backend/tests/test_security_review.py`, `frontend/e2e/security-headers.spec.ts`.
+- Modified: `.env.example`, `docker-compose.yml`, `backend/app/core/config.py`, `backend/app/core/middleware.py`, `backend/app/modules/auth/{tokens,deps}.py`, `backend/app/modules/streaming/signer.py`, `infra/edge/edge_proxy.py`, `frontend/next.config.ts`, `context/{08-security,13-build-plan,14-progress-tracker}.md`.
+
+## T43 — commands executed and results
+| Command | Result |
+|---|---|
+| Environment check (`localhost:5433` PG 16, `localhost:6379` Redis, `backend/.venv311` Python 3.11.18) | Passed: PostgreSQL 16.6, Redis `PING=True`, Python 3.11.18. |
+| `cd backend && .venv311/bin/ruff format --check . ../infra/edge/edge_proxy.py` | Passed; 183 files already formatted. |
+| `cd backend && .venv311/bin/ruff check . ../infra/edge/edge_proxy.py` | Passed. |
+| `cd backend && .venv311/bin/mypy app ../infra/edge/edge_proxy.py` | Passed; 116 source files (`strict`). |
+| `TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest tests/test_security_review.py -rs` | Passed; 5 passed, 1 third-party Starlette deprecation warning. |
+| `TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest -rs` | 439 passed, 4 MinIO-dependent skips, 4 known pre-existing failures (`tests/auth/test_tokens.py:84`, `tests/playlists/test_followed_artists.py:43`, `tests/playlists/test_liked_songs.py:43`, `tests/users/test_profile_and_preferences.py:72`). |
+| `cd frontend && npm run lint && npm run typecheck && npm run build` | Passed. |
+| `cd frontend && npm test && npx playwright test e2e/security-headers.spec.ts e2e/design-system.spec.ts` | Passed; 21/21 unit tests, 3/3 Playwright tests. |
+| `pip-audit --path backend/.venv311/lib/python3.11/site-packages` & `cd frontend && npm audit --omit=dev` | Completed; outputs and accepted-risk/ticketed records attached to `docs/security-review.md`. |
+
+## Next task
+**T44 — Integration and end-to-end test suite.**
 
 ## T42 — files created or modified
 - Created: `docs/operations.md`.

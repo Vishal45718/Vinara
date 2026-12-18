@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     app_env: Literal["local", "test", "staging", "production"] = "local"
     jwt_secret_key: str = _PLACEHOLDER_JWT_SECRET
+    jwt_previous_secret_keys: list[str] = Field(default_factory=list)
     log_level: str = "INFO"
     log_format: Literal["console", "json"] = "console"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
@@ -47,6 +48,7 @@ class Settings(BaseSettings):
     transcode_timeout_seconds: float = 300.0
     cdn_base_url: str = "http://localhost:9080"
     stream_signing_secret: str = _PLACEHOLDER_STREAM_SECRET
+    stream_previous_signing_secrets: list[str] = Field(default_factory=list)
     stream_url_ttl_seconds: int = Field(default=300, ge=1)
     streaming_free_max_quality_kbps: int = Field(default=128, ge=1)
     streaming_premium_max_quality_kbps: int = Field(default=320, ge=1)
@@ -78,7 +80,9 @@ class Settings(BaseSettings):
     error_tracking_enabled: bool = True
     sentry_dsn: str = ""
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator(
+        "cors_origins", "jwt_previous_secret_keys", "stream_previous_signing_secrets", mode="before"
+    )
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):
@@ -96,6 +100,18 @@ class Settings(BaseSettings):
     def is_production(self) -> bool:
         return self.app_env == "production"
 
+    @property
+    def jwt_verification_keys(self) -> tuple[str, ...]:
+        """Primary JWT signing key followed by any active previous keys for rotation."""
+        return tuple(dict.fromkeys([self.jwt_secret_key, *self.jwt_previous_secret_keys]))
+
+    @property
+    def stream_verification_secrets(self) -> tuple[str, ...]:
+        """Primary stream signing secret followed by any active previous secrets for rotation."""
+        return tuple(
+            dict.fromkeys([self.stream_signing_secret, *self.stream_previous_signing_secrets])
+        )
+
     def validate_security_settings(self) -> None:
         if self.app_env not in {"local", "test"} and self.jwt_secret_key == _PLACEHOLDER_JWT_SECRET:
             raise ValueError("JWT_SECRET_KEY must be set outside local and test environments.")
@@ -103,6 +119,17 @@ class Settings(BaseSettings):
             raise ValueError(
                 "JWT_SECRET_KEY must contain at least 32 bytes outside local and test."
             )
+        for key in self.jwt_previous_secret_keys:
+            if self.app_env not in {"local", "test"} and key == _PLACEHOLDER_JWT_SECRET:
+                raise ValueError(
+                    "JWT_PREVIOUS_SECRET_KEYS must not contain placeholder values "
+                    "outside local and test."
+                )
+            if self.app_env not in {"local", "test"} and len(key.encode()) < 32:
+                raise ValueError(
+                    "Each key in JWT_PREVIOUS_SECRET_KEYS must contain at least 32 bytes "
+                    "outside local and test."
+                )
         if (
             self.app_env not in {"local", "test"}
             and self.stream_signing_secret == _PLACEHOLDER_STREAM_SECRET
@@ -114,6 +141,17 @@ class Settings(BaseSettings):
             raise ValueError(
                 "STREAM_SIGNING_SECRET must contain at least 32 bytes outside local and test."
             )
+        for secret in self.stream_previous_signing_secrets:
+            if self.app_env not in {"local", "test"} and secret == _PLACEHOLDER_STREAM_SECRET:
+                raise ValueError(
+                    "STREAM_PREVIOUS_SIGNING_SECRETS must not contain placeholder values "
+                    "outside local and test."
+                )
+            if self.app_env not in {"local", "test"} and len(secret.encode()) < 32:
+                raise ValueError(
+                    "Each secret in STREAM_PREVIOUS_SIGNING_SECRETS must contain at least 32 bytes "
+                    "outside local and test."
+                )
 
 
 @lru_cache

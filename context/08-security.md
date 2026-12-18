@@ -27,13 +27,13 @@ Security requirements apply to every task. T43 performs a dedicated review, but 
 - Honest limitation: any streaming that plays in a browser can be recorded; this design does not provide DRM.
 
 ## Transport, headers, CORS
-- TLS everywhere in production; HSTS at the edge. CORS: explicit origin allow-list from `CORS_ORIGINS` (no wildcard with credentials). Frontend sets CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` (T43).
+- **CORS & headers:** explicit origin allow-list from `CORS_ORIGINS` (no wildcard with credentials). Frontend sets CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and `X-Frame-Options` (`frontend/next.config.ts`); API sets `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` (`app/core/middleware.py`).
 - Docs/OpenAPI disabled in production.
 
 ## Secrets and configuration
 - Only environment variables. `.env` is git-ignored; `.env.example` has placeholders. No secrets in compose files, tests, logs, or the frontend bundle (`NEXT_PUBLIC_*` is public by definition).
-- Rotate JWT and CDN signing secrets by supporting two active keys (T43).
-- Dependencies pinned; `pip-audit` and `npm audit` run in T43 and CI.
+- Rotate JWT and CDN signing secrets by supporting active previous keys (`JWT_PREVIOUS_SECRET_KEYS`, `STREAM_PREVIOUS_SIGNING_SECRETS` across API and `infra/edge/edge_proxy.py`).
+- Dependencies pinned; `pip-audit` and `npm audit` run in T43 (see `docs/security-review.md`) and CI.
 
 ## Privacy
 - Store the minimum personal data: email, display name, preferences. Playback events reference `user_id`; user deletion nulls it. Do not store raw IP addresses in events; hash user agents.

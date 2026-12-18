@@ -51,7 +51,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T40 | Error tracking | 8 | [x] |
 | T41 | Rate limiting and quotas | 8 | [x] |
 | T42 | Health and readiness hardening | 8 | [x] |
-| T43 | Security review | 8 | [ ] |
+| T43 | Security review | 8 | [x] |
 | T44 | Integration and end-to-end test suite | 8 | [ ] |
 | T45 | Performance and load testing | 8 | [ ] |
 | T46 | Deployment documentation | 8 | [ ] |
@@ -416,7 +416,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check`; stop each dependency and observe 503.
 - **Acceptance:** each failure mode produces the expected check result; `/health` unaffected.
 
-### T43 — Security review  [ ]
+### T43 — Security review  [x]
 - **Objective:** Systematic review against `08-security.md`.
 - **Files:** `docs/security-review.md`, fixes in code, `context/08`, frontend security headers.
 - **Depends on:** T37 (all features present).

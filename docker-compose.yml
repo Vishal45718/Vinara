@@ -84,6 +84,7 @@ services:
       S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
       S3_BUCKET_MEDIA: ${S3_BUCKET_MEDIA:-sonara-media}
       STREAM_SIGNING_SECRET: ${STREAM_SIGNING_SECRET:-change-me-stream-secret-local-only}
+      STREAM_PREVIOUS_SIGNING_SECRETS: ${STREAM_PREVIOUS_SIGNING_SECRETS:-}
       EDGE_CORS_ALLOW_ORIGIN: ${CORS_ORIGINS:-http://localhost:3000}
     ports:
       - "${EDGE_PORT:-9080}:9080"
