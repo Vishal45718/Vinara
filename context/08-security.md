@@ -6,7 +6,7 @@ Security requirements apply to every task. T43 performs a dedicated review, but 
 - Passwords: **argon2id** (`argon2-cffi`, parameters documented in T04), minimum 10 characters, no composition rules, check against a short common-password list in T04. Never log passwords or tokens.
 - Access tokens: JWT (HS256 initially, `PyJWT`), 15 min TTL, claims `sub`, `role`, `exp`, `iat`, `jti`. Secret from `JWT_SECRET_KEY` (≥ 32 random bytes); production refuses to start with the placeholder value.
 - Refresh tokens: opaque random 256-bit values, stored only as SHA-256 hashes, rotated on every use; reuse of a rotated token revokes the family. Delivered in the JSON body initially; the frontend task decides between memory + httpOnly cookie (preferred) and documents it.
-- Login errors do not reveal whether an email exists. Rate limits on `/auth/*` (T41); constant-time comparisons.
+- Login errors do not reveal whether an email exists. Redis limits `/auth/*` by client IP, authenticated writes/search/playback events by user, and upload-init by artist (T41). The app uses the ASGI peer address and ignores forwarded IP headers unless a trusted proxy layer normalizes them. Auth and upload quota checks fail closed when Redis is unavailable; other user limits fail open so reads/writes are not taken down by a limiter outage. Throttled responses use the common 429 error envelope and `Retry-After`; constant-time comparisons remain required.
 - Roles enforced by dependencies (`require_role`), plus per-resource ownership checks in services. Every endpoint states its authorization rule in its router docstring and has a negative test.
 
 ## Input validation
@@ -19,7 +19,7 @@ Security requirements apply to every task. T43 performs a dedicated review, but 
 - On completion, HEAD verifies size; the worker validates real content with `ffprobe` and rejects anything not decodable audio. Extensions and content types from the client are untrusted.
 - FFmpeg runs with argument lists (no shell), a timeout, a non-root user, and a temp directory per job. Consider network-less containers for workers in production.
 - Originals bucket is private; artists cannot read other artists' originals. Presigned download URLs for originals are not exposed to clients at all.
-- Quotas: max uploads per artist per day and total storage per artist (T41), to limit abuse.
+- Quotas: max upload count and total initiated upload bytes per artist per UTC day (configurable; defaults 10 uploads and 1 GiB/day), enforced at upload-init (T41), to limit abuse.
 
 ## Streaming authorization
 - Stream URLs are short-lived (5 min), prefix-scoped tokens bound to song and version. They are not cached (`private, no-store`) and not logged in full.

@@ -8,6 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api.deps import DbSession
+from app.api.rate_limits import user_rate_limit
 from app.common.pagination import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, CursorPage
 from app.db.enums import SongStatus, UserRole
 from app.modules.auth.deps import get_optional_current_user, require_role
@@ -46,7 +47,11 @@ def get_song_detail(
     return CatalogueService(db).get_song_detail(song_id, user)
 
 
-@router.patch("/{song_id}", response_model=SongMetadataRead)
+@router.patch(
+    "/{song_id}",
+    response_model=SongMetadataRead,
+    dependencies=[Depends(user_rate_limit("write"))],
+)
 def update_song_metadata(
     song_id: UUID,
     body: SongUpdate,
@@ -61,7 +66,11 @@ def update_song_metadata(
     return response.model_copy(update={"artists": credits})
 
 
-@router.delete("/{song_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{song_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(user_rate_limit("write"))],
+)
 def delete_song_metadata(
     song_id: UUID,
     db: DbSession,

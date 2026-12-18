@@ -8,6 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api.deps import DbSession
+from app.api.rate_limits import user_rate_limit
 from app.common.pagination import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, CursorPage
 from app.modules.auth.deps import get_current_user, get_optional_current_user
 from app.modules.playlists.schemas import (
@@ -26,7 +27,12 @@ router = APIRouter(prefix="/playlists", tags=["playlists"])
 _OPTIONAL_USER = Depends(get_optional_current_user)
 
 
-@router.post("", response_model=PlaylistRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=PlaylistRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(user_rate_limit("write"))],
+)
 def create_playlist(
     body: PlaylistCreate,
     db: DbSession,
@@ -57,7 +63,11 @@ def get_playlist(
     return PlaylistService(db).get(playlist_id, user.id if user is not None else None)
 
 
-@router.put("/{playlist_id}", response_model=PlaylistRead)
+@router.put(
+    "/{playlist_id}",
+    response_model=PlaylistRead,
+    dependencies=[Depends(user_rate_limit("write"))],
+)
 def replace_playlist(
     playlist_id: UUID,
     body: PlaylistReplace,
@@ -68,7 +78,11 @@ def replace_playlist(
     return PlaylistService(db).replace(playlist_id, user.id, body)
 
 
-@router.delete("/{playlist_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{playlist_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(user_rate_limit("write"))],
+)
 def delete_playlist(
     playlist_id: UUID,
     db: DbSession,
@@ -83,6 +97,7 @@ def delete_playlist(
     "/{playlist_id}/songs",
     response_model=PlaylistSongRead,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(user_rate_limit("write"))],
 )
 def add_song_to_playlist(
     playlist_id: UUID,
@@ -94,7 +109,11 @@ def add_song_to_playlist(
     return PlaylistService(db).add_song(playlist_id, user.id, body)
 
 
-@router.delete("/{playlist_id}/songs/{song_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{playlist_id}/songs/{song_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(user_rate_limit("write"))],
+)
 def remove_song_from_playlist(
     playlist_id: UUID,
     song_id: UUID,
@@ -106,7 +125,11 @@ def remove_song_from_playlist(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.patch("/{playlist_id}/songs/{song_id}", response_model=PlaylistSongRead)
+@router.patch(
+    "/{playlist_id}/songs/{song_id}",
+    response_model=PlaylistSongRead,
+    dependencies=[Depends(user_rate_limit("write"))],
+)
 def move_song_in_playlist(
     playlist_id: UUID,
     song_id: UUID,

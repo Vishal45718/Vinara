@@ -12,6 +12,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api.deps import DbSession
+from app.api.rate_limits import user_rate_limit
 from app.common.pagination import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, CursorPage
 from app.db.enums import UserRole
 from app.modules.artists.schemas import (
@@ -33,7 +34,12 @@ _CURRENT_USER = Depends(get_current_user)
 _ARTIST_OR_ADMIN = Depends(require_role(UserRole.ARTIST, UserRole.ADMIN))
 
 
-@router.post("/me", response_model=ArtistOwnerRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/me",
+    response_model=ArtistOwnerRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(user_rate_limit("write"))],
+)
 def create_my_artist_profile(
     body: ArtistCreate,
     db: DbSession,
@@ -54,7 +60,9 @@ def get_my_artist_profile(
     return ArtistOwnerRead.model_validate(artist)
 
 
-@router.patch("/me", response_model=ArtistOwnerRead)
+@router.patch(
+    "/me", response_model=ArtistOwnerRead, dependencies=[Depends(user_rate_limit("write"))]
+)
 def update_my_artist_profile(
     body: ArtistUpdate,
     db: DbSession,
@@ -83,7 +91,12 @@ def get_artist_profile(artist_id: UUID, db: DbSession) -> ArtistPublicRead:
     return ArtistPublicRead.model_validate(artist)
 
 
-@albums_router.post("", response_model=AlbumOwnerRead, status_code=status.HTTP_201_CREATED)
+@albums_router.post(
+    "",
+    response_model=AlbumOwnerRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(user_rate_limit("write"))],
+)
 def create_album(
     body: AlbumCreate,
     db: DbSession,
@@ -93,7 +106,11 @@ def create_album(
     return AlbumOwnerRead.model_validate(album)
 
 
-@albums_router.patch("/{album_id}", response_model=AlbumOwnerRead)
+@albums_router.patch(
+    "/{album_id}",
+    response_model=AlbumOwnerRead,
+    dependencies=[Depends(user_rate_limit("write"))],
+)
 def update_album(
     album_id: UUID,
     body: AlbumUpdate,
@@ -104,7 +121,11 @@ def update_album(
     return AlbumOwnerRead.model_validate(album)
 
 
-@albums_router.delete("/{album_id}", status_code=status.HTTP_204_NO_CONTENT)
+@albums_router.delete(
+    "/{album_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(user_rate_limit("write"))],
+)
 def delete_album(
     album_id: UUID,
     db: DbSession,

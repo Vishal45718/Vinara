@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.errors import DomainError
+from app.core.errors_tracking import capture_error
 from app.core.logging import get_request_id, log_context, redact_sensitive_text, sanitize_request_id
 
 logger = logging.getLogger(__name__)
@@ -122,7 +123,6 @@ async def handle_http_exception(request: Request, exc: Exception) -> JSONRespons
 
 
 async def handle_unhandled_error(request: Request, exc: Exception) -> JSONResponse:
-    del exc
     request_id = _resolve_request_id(request)
     raw_user_id = getattr(request.state, "user_id", None)
     user_id = str(raw_user_id) if raw_user_id is not None else None
@@ -132,6 +132,13 @@ async def handle_unhandled_error(request: Request, exc: Exception) -> JSONRespon
         method=request.method,
         path=request.url.path,
     ):
+        capture_error(
+            exc,
+            settings=request.app.state.settings,
+            request_id=request_id,
+            user_id=user_id,
+            tags={"component": "api", "method": request.method},
+        )
         logger.exception(
             "request.unhandled_error method=%s path=%s",
             request.method,

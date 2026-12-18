@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 
 from app.api.deps import DbSession
+from app.api.rate_limits import user_rate_limit
 from app.modules.auth.deps import get_current_user
 from app.modules.users.models import User
 from app.modules.users.schemas import UserMePatch, UserMeRead
@@ -20,7 +21,7 @@ def get_me(user: User = _CURRENT_USER) -> UserMeRead:
     return UserMeRead.model_validate(user)
 
 
-@router.patch("/me", response_model=UserMeRead)
+@router.patch("/me", response_model=UserMeRead, dependencies=[Depends(user_rate_limit("write"))])
 def patch_me(
     payload: UserMePatch,
     db: DbSession,

@@ -14,6 +14,7 @@ from celery.signals import setup_logging, worker_process_init
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
+from app.core.errors_tracking import capture_error, initialize_error_tracking
 from app.core.logging import (
     LogContextTokens,
     bind_log_context,
@@ -124,6 +125,12 @@ class SonaraTask(Task):  # type: ignore[misc]
         einfo: Any,
     ) -> None:
         del args, kwargs, einfo
+        settings = get_settings()
+        capture_error(
+            exc,
+            settings=settings,
+            tags={"component": "worker", "task_name": self.name or "unknown"},
+        )
         logger.error("task.failure name=%s task_id=%s error=%s", self.name, task_id, exc)
 
 
@@ -176,7 +183,9 @@ celery_app.conf.update(
 
 
 def _configure_worker_logging(**_kwargs: Any) -> None:
-    configure_logging(get_settings())
+    settings = get_settings()
+    configure_logging(settings)
+    initialize_error_tracking(settings)
 
 
 setup_logging.connect(_configure_worker_logging)

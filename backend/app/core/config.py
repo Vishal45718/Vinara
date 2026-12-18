@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PLACEHOLDER_JWT_SECRET = "change-me-local-only-placeholder"  # noqa: S105
@@ -56,6 +56,27 @@ class Settings(BaseSettings):
     metrics_enabled: bool = True
     metrics_bearer_token: str = ""
     metrics_allow_public: bool = False
+
+    rate_limits_enabled: bool = True
+    auth_rate_limit_requests: int = Field(default=10, ge=1)
+    auth_rate_limit_window_seconds: int = Field(default=60, ge=1)
+    user_write_rate_limit_requests: int = Field(default=60, ge=1)
+    user_write_rate_limit_window_seconds: int = Field(default=60, ge=1)
+    search_rate_limit_requests: int = Field(default=60, ge=1)
+    search_rate_limit_window_seconds: int = Field(default=60, ge=1)
+    playback_event_rate_limit_requests: int = Field(default=60, ge=1)
+    playback_event_rate_limit_window_seconds: int = Field(default=60, ge=1)
+    artist_daily_upload_limit: int = Field(default=10, ge=1)
+    artist_daily_upload_bytes_limit: int = Field(default=1024 * 1024 * 1024, ge=1)
+
+    @model_validator(mode="after")
+    def _disable_rate_limits_in_tests_unless_requested(self) -> Settings:
+        if self.app_env == "test" and "rate_limits_enabled" not in self.model_fields_set:
+            self.rate_limits_enabled = False
+        return self
+
+    error_tracking_enabled: bool = True
+    sentry_dsn: str = ""
 
     @field_validator("cors_origins", mode="before")
     @classmethod

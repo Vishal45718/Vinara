@@ -18,12 +18,13 @@ Rules: pin exact versions; add a dependency only when a task needs it; record ev
 | PyJWT | 2.15.1 | HS256 access JWTs with required claims and signature/expiry validation (T05); pinned after checking the current PyPI release. |
 | boto3 | 1.44.23 | S3/MinIO object storage client (`S3ObjectStorage`, SigV4 presigned URLs, bucket bootstrap) added in T11. |
 | prometheus-client | 0.27.0 | Prometheus metrics registry, counters/histograms/gauges, and `/metrics` text exposition (T39). |
+| sentry-sdk | 3.1.0 | Optional Sentry-protocol error reporting for the API and Celery worker, disabled unless `SENTRY_DSN` is configured (T40). |
 | pytest | 8.3.4 | Tests. |
 | httpx | 0.28.1 | Required by FastAPI `TestClient`. |
 | ruff | 0.8.4 | Lint + format. |
 | mypy | 1.14.0 | Static types. |
 
-**Planned additions (add in the task that needs them):** `sentry-sdk` (T40); `slowapi` or a small Redis-based limiter (T41; decide in the task); `pip-audit` (T43); `locust` or `k6` for load tests (T45; k6 is a separate binary, so it is not a Python dependency).
+**Planned additions (add in the task that needs them):** `slowapi` or a small Redis-based limiter (T41; decide in the task); `pip-audit` (T43); `locust` or `k6` for load tests (T45; k6 is a separate binary, so it is not a Python dependency).
 FFmpeg/ffprobe: system binary (installed in the backend Docker image; developers install locally). Required version ≥ 6.0.
 
 ## Frontend (`frontend/package.json`)
@@ -39,6 +40,7 @@ FFmpeg/ffprobe: system binary (installed in the backend Docker image; developers
 | hls.js | 1.7.3 | Browser HLS playback through Media Source Extensions in T19; native HLS is feature-detected first. Pinned to the official upstream release. |
 | @types/* | see lockfile | Types. |
 | tsx | 4.23.16 | TypeScript unit-test runner for frontend `node:test` suites in T37. |
+| @sentry/nextjs | 9.47.2 | Optional Sentry-compatible client, Next.js server, and edge error reporting (T40); pinned to a stable release whose peer range supports Next.js 15. |
 **Planned:** a small state store such as `zustand` for the player/queue if React context proves insufficient (T20, decide in the task); no UI kit, to avoid hidden styling dependencies.
 Fonts: system stack; no `next/font/google` (avoids build-time network).
 

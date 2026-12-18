@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Header, Query, status
 from redis import Redis
 
 from app.api.deps import DbSession
+from app.api.rate_limits import user_rate_limit
 from app.core.config import get_settings
 from app.core.errors import DomainError
 from app.db.enums import UserRole
@@ -31,7 +32,12 @@ _CURRENT_USER = Depends(get_current_user)
 _ARTIST_USER = Depends(require_role(UserRole.ARTIST, UserRole.ADMIN))
 
 
-@router.post("/events", response_model=PlaybackEventsResponse, status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/events",
+    response_model=PlaybackEventsResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(user_rate_limit("events"))],
+)
 def ingest_playback_events(
     payload: PlaybackEventsRequest,
     db: DbSession,

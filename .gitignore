@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+/backend/.venv311/
+__pycache__/
+*.py[cod]
+/frontend/tsconfig.tsbuildinfo

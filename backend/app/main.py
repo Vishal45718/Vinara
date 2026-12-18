@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.error_handlers import register_exception_handlers
 from app.api.router import api_v1_router, root_router
 from app.core.config import Settings, get_settings
+from app.core.errors_tracking import initialize_error_tracking
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.modules.observability.middleware import MetricsMiddleware
@@ -17,6 +18,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.validate_security_settings()
     configure_logging(settings)
+    initialize_error_tracking(settings)
 
     app = FastAPI(
         title=settings.app_name,

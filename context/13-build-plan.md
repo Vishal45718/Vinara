@@ -392,7 +392,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check`.
 - **Acceptance:** counters/histograms update in tests; no unbounded label values.
 
-### T40 — Error tracking  [ ]
+### T40 — Error tracking  [x]
 - **Objective:** Optional Sentry-compatible reporting (API, worker, frontend).
 - **Files:** `B/core/errors_tracking.py`, `F/instrumentation*`, `.env.example`, tests.
 - **Depends on:** T38.

@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api.deps import DbSession
+from app.api.rate_limits import user_rate_limit
 from app.modules.auth.deps import get_current_user
 from app.modules.playlists.library_schemas import FollowedArtistsPage, LikedSongsPage
 from app.modules.playlists.library_service import LibraryService
@@ -22,6 +23,7 @@ users_library_router = APIRouter(prefix="/users/me", tags=["library"])
     "/{song_id}/like",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
+    dependencies=[Depends(user_rate_limit("write"))],
 )
 def like_song(
     song_id: uuid.UUID,
@@ -36,6 +38,7 @@ def like_song(
     "/{song_id}/like",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
+    dependencies=[Depends(user_rate_limit("write"))],
 )
 def unlike_song(
     song_id: uuid.UUID,
@@ -60,6 +63,7 @@ def list_liked_songs(
     "/{artist_id}/follow",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
+    dependencies=[Depends(user_rate_limit("write"))],
 )
 def follow_artist(
     artist_id: uuid.UUID,
@@ -74,6 +78,7 @@ def follow_artist(
     "/{artist_id}/follow",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
+    dependencies=[Depends(user_rate_limit("write"))],
 )
 def unfollow_artist(
     artist_id: uuid.UUID,
