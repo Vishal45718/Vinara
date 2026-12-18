@@ -3,13 +3,14 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T40 — Error tracking.
-- **Next task (exact):** **T41 — Rate limiting and quotas.**
+- **Last completed task:** T41 — Rate limiting and quotas.
+- **Next task (exact):** **T42 — Health and readiness hardening.**
 - Backend runs (`/health`, `/ready`, `/metrics`), optional Sentry-compatible API/worker reporting and Next.js reporting are configured; a PostgreSQL-backed pytest harness exists, and migrations `0001`–`0009` create the core tables, upload/search/analytics tables, playlists, likes, and follows. Authentication, catalogue, upload/streaming, search/discovery, playlist CRUD, artist upload dashboard, structured JSON/console logging with `X-Request-ID` correlation, JSON error envelopes, and bounded-label Prometheus metrics with protected `/metrics` are implemented.
 
 ## Completed tasks
 | Task | Date | Summary |
 |---|---|---|
+| T41 | 2026-12-18 | Added atomic Redis fixed-window limits (hashed peer IP for auth/anonymous search, user ID for authenticated writes/search/events), daily artist upload count/byte quotas, standard 429 + `Retry-After`, per-class fail policy, and runtime settings. Routed enforcement through API dependencies with core counter/quota service kept independent of auth modules. Added fake-clock, Redis, HTTP-envelope, Redis-outage, and PostgreSQL-backed API coverage. Ruff format/lint and mypy pass; `pytest -m redis` passes (11 passed, 1 MinIO skip); full PostgreSQL/Redis pytest reports 425 passed, 4 MinIO skips, and the same 4 known failures recorded under T40 (stale preferences expectation and three db_client tuple mismatches). Frontend typecheck/lint/build and 21 unit tests pass; no frontend files changed, so Playwright was not applicable. |
 | T40 | 2026-12-18 | Added pinned `sentry-sdk==3.1.0` and `@sentry/nextjs==9.47.2`; environment-gated API/worker/Next.js capture with release/environment tags, opaque request/user/task correlation, request-body/header/breadcrumb/local-variable/query scrubbing, and frontend source-map/telemetry upload disabled. Added `.env.example`, `.gitignore` for secrets/runtime artifacts, updated observability/dependency docs, and 8 unit/API/DB/Redis tests in `tests/observability/test_error_tracking.py`. Ruff formatting/lint, `mypy app` (113 files), focused T40 tests (8 passed), frontend typecheck/lint/build pass (Sentry notes its client config file is deprecated for future Turbopack builds; current Next.js production build passes). Full PostgreSQL/Redis pytest: 419 passed, 4 MinIO skips, 4 known pre-existing failures (`tests/auth/test_tokens.py:84`, `tests/playlists/test_followed_artists.py:43`, `tests/playlists/test_liked_songs.py:43`, `tests/users/test_profile_and_preferences.py:72`). |
 | T39 | 2026-12-17 | Added `prometheus-client==0.27.0` (`requirements.txt`, `12-library-and-dependency-notes.md`), metrics settings (`metrics_enabled`, `metrics_bearer_token`, `metrics_allow_public` in `core/config.py`), bounded-label Prometheus registry (`modules/observability/metrics.py`), `ObservabilityService` (`modules/observability/service.py`), route-template `MetricsMiddleware` (`modules/observability/middleware.py`, mounted in `main.py`), and protected `GET /metrics` (`modules/observability/router.py`, mounted on `root_router` in `api/router.py`). Instrumented `uploads` (`service.py`, `processing.py`, `publish.py`), `streaming/service.py`, `analytics/service.py`, and `worker/celery_app.py` (`on_retry`), documented `/metrics` access control and Celery worker metrics path (`11-observability.md`, `docs/workers.md`), and added 6 unit/API/DB/Redis tests (`tests/observability/test_metrics.py`). `ruff format --check`, `ruff check`, `mypy app` (112 files), and `test_metrics.py` (6/6) pass; full PG 16/Redis `pytest` yields `411 passed, 4 skipped` (MinIO unavailable) and the 4 pre-existing failures from T28–T30. |
 | T38 | 2026-12-17 | Added `contextvars` correlation, `ContextLogFilter`, sensitive-data redaction (`Bearer`/Basic, JWTs, stream tokens, presigned S3 query params, secret key-values, truncated emails), `JsonFormatter`, and `ConsoleFormatter` (`app/core/logging.py`); added ASGI `RequestContextMiddleware` (`app/core/middleware.py`) validating/generating `X-Request-ID` on all responses and logging `method`, `path`, `status`, `duration_ms`, `request_id`, and `user_id`; propagated `user_id` (`modules/auth/deps.py`) and `x-request-id` across `CeleryProcessingQueue` (`modules/uploads/queue.py`) and `SonaraTask` (`worker/celery_app.py`); added `ValidationError`/`RateLimitError`/`ServiceUnavailableError` (`app/core/errors.py`), HTTP/unhandled-500 JSON error handlers (`app/api/error_handlers.py`), CORS `X-Request-ID` headers (`app/main.py`), doc updates (`context/{06-api-contract,11-observability}.md`), and 10 unit/DB/Redis tests (`tests/core/test_logging_and_errors.py`) plus `tests/auth/test_auth_api.py` `request_id` adjustment. `ruff format --check`, `ruff check`, `mypy app` (108 files), and `tests/core/test_logging_and_errors.py` (10/10) pass; full PG 16/Redis `pytest` yields `405 passed, 4 skipped` (MinIO unavailable) and the 4 pre-existing failures from T28–T30 (`test_tokens.py`, `test_followed_artists.py`, `test_liked_songs.py`, `test_profile_and_preferences.py`). |
@@ -60,6 +61,27 @@ Update this file at the end of every task. Never record a command as passed unle
 | `cd backend && .venv311/bin/mypy app` | Passed; 112 source files (`strict`). |
 | `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest tests/observability/test_metrics.py -rs` | Passed; 6 passed, 1 third-party Starlette deprecation warning. |
 | `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest -rs` | `411 passed, 4 skipped, 4 failed` (`4 skipped` are `@pytest.mark.storage` MinIO tests; the 4 failures are pre-existing from T28–T30: `tests/auth/test_tokens.py:84`, `tests/playlists/test_followed_artists.py:43`, `tests/playlists/test_liked_songs.py:43`, and `tests/users/test_profile_and_preferences.py:72`). |
+
+
+## T41 — files created or modified
+- Created: `backend/app/api/rate_limits.py`, `backend/app/core/ratelimit.py`, `backend/tests/core/test_ratelimit.py`.
+- Modified: `.env.example`, `backend/app/core/config.py`, auth/users/artists/catalogue/playlists/search/analytics/uploads routers, and `context/{08-security,11-observability,13-build-plan,14-progress-tracker}.md`.
+
+## T41 — commands executed and results
+| Command | Result |
+|---|---|
+| Environment check (`localhost:5433`, `localhost:6379`, `backend/.venv311`) | Passed: PostgreSQL 16.6, Redis PING true, Python 3.11.18. |
+| `cd backend && .venv311/bin/ruff format --check .` | Passed; 181 files already formatted. |
+| `cd backend && .venv311/bin/ruff check .` | Passed. |
+| `cd backend && .venv311/bin/mypy app` | Passed; 115 source files. |
+| `TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest tests/core/test_ratelimit.py -rs` | Passed; 6 passed, 1 third-party deprecation warning. |
+| `TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest -m redis -rs` | Passed; 11 passed, 1 MinIO-dependent skip, 421 deselected, 1 third-party deprecation warning. |
+| Full PostgreSQL/Redis pytest (`... .venv311/bin/pytest -rs`) | 425 passed, 4 MinIO-dependent skips, 4 pre-existing failures: one stale default-preferences assertion and three tests unpacking `db_client` as a tuple. These match the failures recorded under T40. |
+| `cd frontend && npm run typecheck` / `npm run lint` / `npm run build` | Passed. |
+| `cd frontend && npm test` | Passed; 21 tests. Initial sandbox run hit `EPERM` creating tsx IPC; retry with runtime access passed. |
+
+## Next task
+**T42 — Health and readiness hardening.**
 
 ## T40 — files created or modified
 - Created: `.env.example`, `.gitignore`, `backend/app/core/errors_tracking.py`, `backend/tests/observability/test_error_tracking.py`, `frontend/instrumentation.ts`, `frontend/sentry.{client,server,edge}.config.ts`, `frontend/src/app/global-error.tsx`, `frontend/src/lib/observability/sentry.ts`.
@@ -449,7 +471,7 @@ Environment note: Docker is unavailable, so PostgreSQL 16.16 was installed with 
 | Full PostgreSQL/Redis pytest | 395 passed, 4 skipped, 4 failed in pre-existing backend expectations: 3 tests unpack `db_client` as `(client, db)` although the fixture now yields `TestClient`; 1 auth test expects preferences `{}` while the implemented default preferences are returned. No T37 backend files are involved. |
 
 ## Next task
-**T41 — Rate limiting and quotas.**
+**T42 — Health and readiness hardening.**
 
 ## T26 — files created or modified
 - Created: `backend/alembic/versions/0007_playlists.py`, `backend/app/modules/playlists/{models,schemas,repository,service,router}.py`, `backend/tests/playlists/{__init__,test_playlist_schemas,test_playlists_api}.py`.

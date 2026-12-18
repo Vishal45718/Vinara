@@ -400,7 +400,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check`; FE.
 - **Acceptance:** disabled by default with no network calls; scrubber tests pass.
 
-### T41 — Rate limiting and quotas  [ ]
+### T41 — Rate limiting and quotas  [x]
 - **Objective:** Redis-backed limits.
 - **Files:** `B/core/ratelimit.py`, dependencies on routers, tests.
 - **Depends on:** T05, T21.
