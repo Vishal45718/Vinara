@@ -53,7 +53,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T42 | Health and readiness hardening | 8 | [x] |
 | T43 | Security review | 8 | [x] |
 | T44 | Integration and end-to-end test suite | 8 | [x] |
-| T45 | Performance and load testing | 8 | [ ] |
+| T45 | Performance and load testing | 8 | [x] |
 | T46 | Deployment documentation | 8 | [ ] |
 
 ---
@@ -432,7 +432,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make up && make check && make e2e`.
 - **Acceptance:** suite passes from a clean checkout following the README; flaky tests are fixed, not retried blindly.
 
-### T45 — Performance and load testing  [ ]
+### T45 — Performance and load testing  [x]
 - **Objective:** Measure against `03` assumptions.
 - **Files:** `scripts/load/*`, `docs/performance.md`.
 - **Depends on:** T44.

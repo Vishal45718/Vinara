@@ -61,7 +61,7 @@ Decision: record **start, complete/stop and skip** events, not 30 s heartbeats, 
 Catalogue tables: ~21 GB songs + ~22 GB variants (90 M rows) before indexes; plan 150–250 GB including FTS and B-tree indexes. A single well-tuned PostgreSQL instance can hold this. PostgreSQL FTS on 30 M rows is workable but is the first candidate for replacement by OpenSearch (ADR-008).
 
 ## 5. Transcoding
-Assumed AAC encode speed 75× real-time per core (**must be benchmarked**). Per song: 3 renditions × 210 s / 75 = 8.4 core-seconds. Backfilling 30 M songs ≈ **70,000 core-hours**: 64 cores → 45.6 days; 256 cores → 11.4 days; 1,024 cores → 2.8 days. Steady-state ingestion of new uploads is trivial by comparison.
+Measured AAC encode speed **80× real-time** per core (benchmarked at **80.2×** aggregate across 64/128/320 kbps in T45, replacing the initial 75× assumption; see `docs/performance.md`). Per song: 3 renditions × 210 s / 80 = 7.9 core-seconds. Backfilling 30 M songs ≈ **65,625 core-hours**: 64 cores → 42.7 days; 256 cores → 10.7 days; 1,024 cores → 2.7 days. Steady-state ingestion of new uploads is trivial by comparison.
 
 ## 6. Sensitivities
 - Quality mix: moving 10 points of listening time from 128 kbps to 320 kbps adds 0.1 × (144 − 57.6) = 8.64 MB per listening hour, i.e. **+12.5% egress**.

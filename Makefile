@@ -6,7 +6,7 @@ BIN := $(VENV)/bin
 
 .PHONY: help env up down logs ps compose-config backend-install backend-dev worker migrate \
         lint typecheck test test-db test-integration db-reset backend-check frontend-install frontend-dev frontend-lint \
-        frontend-typecheck frontend-build frontend-test frontend-check e2e check capacity
+        frontend-typecheck frontend-build frontend-test frontend-check e2e check capacity benchmark
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
@@ -92,3 +92,7 @@ check: backend-check frontend-check ## Run all static checks and backend tests
 
 capacity: ## Print the capacity model
 	$(PY) scripts/capacity_model.py
+
+benchmark: ## Run API and FFmpeg performance benchmarks
+	cd backend && .venv/bin/python ../scripts/load/benchmark_ffmpeg.py --duration-seconds 10
+	cd backend && .venv/bin/python ../scripts/load/benchmark_api.py --concurrency 16 --requests 100 --workers 2

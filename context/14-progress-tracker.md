@@ -3,13 +3,14 @@
 Update this file at the end of every task. Never record a command as passed unless it was run and passed.
 
 ## Current state
-- **Last completed task:** T44 — Integration and end-to-end test suite.
-- **Next task (exact):** **T45 — Performance and load testing.**
+- **Last completed task:** T45 — Performance and load testing.
+- **Next task (exact):** **T46 — Deployment documentation.**
 - Backend runs (`/health`, `/ready`, `/metrics`), optional Sentry-compatible API/worker reporting and Next.js reporting are configured; a PostgreSQL-backed pytest harness exists, and migrations `0001`–`0009` create the core tables, upload/search/analytics tables, playlists, likes, and follows. Authentication, catalogue, upload/streaming, search/discovery, playlist CRUD, artist upload dashboard, structured JSON/console logging with `X-Request-ID` correlation, JSON error envelopes, and bounded-label Prometheus metrics with protected `/metrics` are implemented.
 
 ## Completed tasks
 | Task | Date | Summary |
 |---|---|---|
+| T45 | 2026-12-18 | Created `scripts/load/{__init__,seed_catalogue,benchmark_api,benchmark_ffmpeg}.py`, `docs/performance.md`, `backend/tests/test_load_scripts.py`, and `Makefile` `benchmark` target; updated `scripts/capacity_model.py` and `context/03-capacity-planning.md` with measured FFmpeg AAC fMP4 HLS speed (**80.2×** real-time aggregate vs 75× initial assumption). Ran `benchmark_api.py` (`concurrency=16`, `200 req/scenario`, `2` uvicorn workers against live PostgreSQL 16.6 + Redis): all catalogue/search/trending/stream-auth p95 latencies met `02-requirements.md` targets (`53.4–157.6 ms` vs `< 200/300 ms`), playback ingestion reached `202.2 batch RPS` (~`2,022 events/s`, `0%` errors), and `run_daily_rollup` completed in `25.2 ms`. Backend Ruff/mypy (191 files formatted, 116 source files) and full PostgreSQL/Redis pytest (**447 passed, 4 MinIO skips, 0 failures**) pass. |
 | T44 | 2026-12-18 | Added end-to-end backend integration flow (`tests/integration/test_full_flow.py`: register → artist → refresh → album → upload-init → storage PUT → upload-complete → FFmpeg/ffprobe processing → READY → search → stream sign → playback event → daily rollup → artist analytics → trending) and AST module import-boundary check (`tests/integration/test_module_boundaries.py`), CI workflow (`.github/workflows/ci.yml`), testing/browser compatibility guide (`docs/testing.md`), and `Makefile` (`test-integration`, `frontend-test`). Resolved the 4 pre-existing backend test failures (stale preferences expectation in `test_tokens.py`, `db_client` fixture signatures in `test_followed_artists.py`/`test_liked_songs.py`/`test_profile_and_preferences.py`, and non-READY song like guard in `playlists/library_service.py`), added `http://localhost:9000` to CSP `connect-src` in `frontend/next.config.ts` for presigned uploads, and stabilized Playwright (`workers: 2`, 15s route-compile timeout in `detail-pages.spec.ts`). Backend Ruff/mypy (116 files), full PostgreSQL/Redis pytest (**445 passed, 4 MinIO skips, 0 failures**), and frontend lint/typecheck/build/unit (21/21)/Playwright E2E (**22/22 passed**) all pass. |
 | T43 | 2026-12-18 | Conducted systematic security review (`docs/security-review.md`) against `context/08-security.md` and OWASP API Top 10; added dual-key rotation support for JWT (`JWT_PREVIOUS_SECRET_KEYS`) and CDN stream signing (`STREAM_PREVIOUS_SIGNING_SECRETS` across API, `HmacEdgeStreamSigner`, and `infra/edge/edge_proxy.py`); added CSP and hardening headers (`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`) in `frontend/next.config.ts` and baseline `X-Content-Type-Options`/`Referrer-Policy` in `backend/app/core/middleware.py`; ran `pip-audit`, `npm audit`, secrets/sink scans, and endpoint authorization audit, recording accepted-risk/ticketed dependency advisories (`starlette==0.41.3`, `next==15.1.3`, `@sentry/nextjs==9.47.2`, dev tools). Added `tests/test_security_review.py` (5 passed) and `frontend/e2e/security-headers.spec.ts`. Backend Ruff/mypy (116 files), frontend lint/typecheck/build/unit (21/21), and Playwright security/design-system E2E (3/3) pass; full PostgreSQL/Redis pytest: 439 passed, 4 MinIO skips, and the 4 known pre-existing failures from T40–T42. |
 | T42 | 2026-12-18 | Hardened liveness/readiness: `/ready` probes PostgreSQL, Redis, both S3 buckets via `HEAD Bucket`, and a responding Celery worker through `READINESS_CHECKS`; DB pool/connect/query, Redis sockets, S3, and broker/ping operations use bounded timeouts. Both routes set `Cache-Control: no-store`, retain request-ID/metrics middleware, remain unauthenticated, and return only generic per-check status. Added API/worker Compose healthchecks, operations documentation, and tests for live PostgreSQL/Redis success, each dependency failure, timeout, S3 adapter mapping, worker no-response, and auth/header behavior. Ruff format/lint and mypy pass; focused health/storage tests: 18 passed. Full PostgreSQL/Redis pytest: 434 passed, 4 MinIO skips, and the same 4 known failures recorded under T40/T41. |
@@ -65,6 +66,22 @@ Update this file at the end of every task. Never record a command as passed unle
 | `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest tests/observability/test_metrics.py -rs` | Passed; 6 passed, 1 third-party Starlette deprecation warning. |
 | `cd backend && TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest -rs` | `411 passed, 4 skipped, 4 failed` (`4 skipped` are `@pytest.mark.storage` MinIO tests; the 4 failures are pre-existing from T28–T30: `tests/auth/test_tokens.py:84`, `tests/playlists/test_followed_artists.py:43`, `tests/playlists/test_liked_songs.py:43`, and `tests/users/test_profile_and_preferences.py:72`). |
 
+
+## T45 — files created or modified
+- Created: `scripts/load/{__init__,seed_catalogue,benchmark_api,benchmark_ffmpeg}.py`, `docs/performance.md`, `backend/tests/test_load_scripts.py`.
+- Modified: `Makefile`, `scripts/capacity_model.py`, `context/{03-capacity-planning,13-build-plan,14-progress-tracker}.md`.
+
+## T45 — commands executed and results
+| Command | Result |
+|---|---|
+| Environment check (`localhost:5433` PG 16, `localhost:6379` Redis, `backend/.venv311` Python 3.11.18) | Passed: PostgreSQL 16.6, Redis `PING=True`, Python 3.11.18. |
+| `backend/.venv311/bin/python scripts/load/benchmark_ffmpeg.py --duration-seconds 30` | Passed; `1.122s` total encode (3 renditions), **80.2× real-time** aggregate (`86.6×` @ 64k, `88.3×` @ 128k, `68.9×` @ 320k). |
+| `backend/.venv311/bin/python scripts/load/benchmark_api.py --concurrency 16 --requests 200 --workers 2` | Passed; `0.0%` errors across all 6 scenarios (`p95`: `53.4–157.6 ms`; `GET /trending` `645.4 RPS`; `POST /playback/events` `202.2 batch RPS`; rollup `25.2 ms`). |
+| `cd backend && .venv311/bin/ruff format --check . ../scripts/load ../infra/edge/edge_proxy.py && .venv311/bin/ruff check . ../scripts/load ../infra/edge/edge_proxy.py && .venv311/bin/mypy app ../infra/edge/edge_proxy.py` | Passed; 191 files formatted, 116 source files (`strict`). |
+| `TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest -rs` | Passed; **447 passed, 4 MinIO-dependent skips, 0 failures**. |
+
+## Next task
+**T46 — Deployment documentation.**
 
 ## T44 — files created or modified
 - Created: `backend/tests/integration/{__init__,test_full_flow,test_module_boundaries}.py`, `.github/workflows/ci.yml`, `docs/testing.md`.
