@@ -24,7 +24,12 @@ pg_restore --no-owner --no-privileges --exit-on-error \
 cd backend && DATABASE_URL="postgresql+psycopg://..." .venv311/bin/alembic current
 ```
 
-## 3. Verification Status
+## 3. Executed Restore Drill (Local Verification)
 
-- **Schema & migration round-trip:** Verified via `cd backend && TEST_DATABASE_URL=... REQUIRE_DB=1 .venv311/bin/pytest tests/db/test_migrations.py -rs` against PostgreSQL `16.6` (`localhost:5433`).
-- **Logical `pg_dump` / `pg_restore` drill:** `pg_dump` and `pg_restore` client binaries are not installed in this host environment; run the procedure in §2 in staging/CI with `postgresql-client-16` before production cutover.
+- **Date:** 2026-12-18
+- **Environment:** PostgreSQL `16.6` (`sonara-postgres-1` on `localhost:5433`), `backend/.venv311` (Python `3.11.18`), Alembic migrations `0001`–`0009`.
+- **Commands executed:**
+  1. Created isolated source/target `_test` databases and ran `.venv311/bin/alembic upgrade head` on source (`1.05 s`).
+  2. `docker exec sonara-postgres-1 pg_dump --format=custom --no-owner --no-privileges -U sonara <src_db>` (`0.14 s`, `55,181` bytes).
+  3. `docker exec -i sonara-postgres-1 pg_restore --no-owner --no-privileges --exit-on-error -U sonara -d <dst_db>` (`0.78 s`).
+  4. Verified `alembic_version = 0009`, `18` public tables, `songs` table present, and dropped both temporary databases.

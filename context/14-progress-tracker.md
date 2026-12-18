@@ -69,7 +69,7 @@ Update this file at the end of every task. Never record a command as passed unle
 
 
 ## T46 — files created or modified
-- Created: `docs/deployment.md`, `docs/runbook.md`, `docs/backup-and-restore.md`.
+- Created: `docs/deployment.md`, `docs/runbook.md`, `docs/backup-and-restore.md`, `frontend/instrumentation-client.ts` (replacing `frontend/sentry.client.config.ts`).
 - Modified: `context/{13-build-plan,14-progress-tracker}.md`.
 
 ## T46 — commands executed and results
@@ -79,7 +79,10 @@ Update this file at the end of every task. Never record a command as passed unle
 | `POSTGRES_PASSWORD=placeholder MINIO_ROOT_USER=placeholder MINIO_ROOT_PASSWORD=placeholder docker compose --env-file .env.example config --quiet` | Passed (`compose config OK`). |
 | `cd backend && .venv311/bin/ruff format --check . ../scripts/load ../infra/edge/edge_proxy.py && .venv311/bin/ruff check . ../scripts/load ../infra/edge/edge_proxy.py && .venv311/bin/mypy app ../infra/edge/edge_proxy.py` | Passed; 191 files formatted, 116 source files (`strict`). |
 | `TEST_DATABASE_URL=postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test REQUIRE_DB=1 REQUIRE_REDIS=1 .venv311/bin/pytest tests/db/test_migrations.py tests/test_health.py -rs` | Passed; 16 passed. |
-| `pg_dump` / `pg_restore` check | Not available on host (`pg_dump`/`pg_restore` binaries not installed); documented in `docs/backup-and-restore.md`. |
+| PostgreSQL 16 `pg_dump` / `pg_restore` drill via `sonara-postgres-1` (`postgres:16.6-alpine`) | Passed (`alembic=0009`, `18` tables, `55,181` bytes dumped, `migrate=1.05s`, `dump=0.14s`, `restore=0.78s`). |
+| `docker pull minio/minio:RELEASE.2024-12-18T13-15-44Z` | Blocked (`pull access denied for minio/minio`); `minio`/`mc` not installed locally, so the 4 `@pytest.mark.storage` tests remain explicitly skipped. |
+| `cd frontend && npm run lint && npm run typecheck && npm run build && npm test` | Passed with zero Sentry deprecation warnings (`21/21` unit tests). |
+| `cd frontend && npx playwright test e2e/shell.spec.ts e2e/security-headers.spec.ts` | Passed (`5/5`). |
 
 ## Next task
 **None — all build-plan tasks (T01–T46) are complete.**
