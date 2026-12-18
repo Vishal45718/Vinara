@@ -50,12 +50,35 @@ jobs:
           ruff check . ../infra/edge/edge_proxy.py
           ruff format --check . ../infra/edge/edge_proxy.py
           mypy app ../infra/edge/edge_proxy.py
-      - name: Run pytest (PostgreSQL + Redis)
+      - name: Start MinIO (S3)
+        run: |
+          docker run -d --name minio \
+            -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=local-test-placeholder \
+            minio/minio:RELEASE.2024-12-18T13-15-44Z server /data
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "MinIO did not become ready in time" >&2
+          exit 1
+      - name: Run pytest (PostgreSQL + Redis + MinIO)
         working-directory: backend
         env:
           TEST_DATABASE_URL: postgresql+psycopg://sonara:local-test-placeholder@localhost:5433/sonara_test
           REQUIRE_DB: "1"
           REQUIRE_REDIS: "1"
+          REQUIRE_STORAGE: "1"
+          S3_ENDPOINT_URL: http://localhost:9000
+          S3_PUBLIC_ENDPOINT_URL: http://localhost:9000
+          S3_ACCESS_KEY_ID: minioadmin
+          S3_SECRET_ACCESS_KEY: local-test-placeholder
+          S3_BUCKET_ORIGINALS: sonara-originals
+          S3_BUCKET_MEDIA: sonara-media
+          S3_FORCE_PATH_STYLE: "true"
         run: pytest -rs
 
   frontend:
