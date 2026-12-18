@@ -9,7 +9,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: http: https:",
   "media-src 'self' blob: http://localhost:9080 https:",
-  "connect-src 'self' http://localhost:8000 http://localhost:9080 https: ws: wss:",
+  "connect-src 'self' http://localhost:8000 http://localhost:9080 http://localhost:9000 https: ws: wss:",
   "font-src 'self' data:",
   "object-src 'none'",
   "base-uri 'self'",

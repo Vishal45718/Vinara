@@ -573,7 +573,7 @@ test("playlists flow creates, edits, adds/reorders/removes songs, persists acros
   await page.getByRole("button", { name: "Create", exact: true }).click();
 
   await page.getByRole("link", { name: /Road trip/ }).click();
-  await expect(page).toHaveURL(/\/playlists\/pl-1$/);
+  await expect(page).toHaveURL(/\/playlists\/pl-1$/, { timeout: 15_000 });
   await expect(page.getByRole("heading", { name: "Road trip" })).toBeVisible();
   await expect(page.getByText("This playlist is empty")).toBeVisible();
 

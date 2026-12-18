@@ -81,7 +81,11 @@ def test_users_me_requires_and_returns_current_user(db_client: TestClient) -> No
     response = db_client.get(ME, headers={"Authorization": f"Bearer {tokens['access_token']}"})
     assert response.status_code == 200
     assert response.json()["email"] == "tokens@example.test"
-    assert response.json()["preferences"] == {}
+    assert response.json()["preferences"] == {
+        "audio_quality": "auto",
+        "explicit": True,
+        "autoplay": True,
+    }
 
 
 def test_invalid_access_token_is_401(db_client: TestClient) -> None:

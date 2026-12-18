@@ -5,8 +5,8 @@ VENV := backend/.venv
 BIN := $(VENV)/bin
 
 .PHONY: help env up down logs ps compose-config backend-install backend-dev worker migrate \
-        lint typecheck test test-db db-reset backend-check frontend-install frontend-dev frontend-lint \
-        frontend-typecheck frontend-build frontend-check e2e check capacity
+        lint typecheck test test-db test-integration db-reset backend-check frontend-install frontend-dev frontend-lint \
+        frontend-typecheck frontend-build frontend-test frontend-check e2e check capacity
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
@@ -56,6 +56,9 @@ test: ## Backend tests
 test-db: ## DB tests only; fails (not skips) if PostgreSQL is unreachable
 	cd backend && REQUIRE_DB=1 .venv/bin/pytest -m db
 
+test-integration: ## Backend integration and module-boundary tests
+	cd backend && REQUIRE_DB=1 .venv/bin/pytest tests/integration -rs
+
 db-reset: ## Rebuild the DEV database schema from migrations (downgrade base, upgrade head)
 	@test "$${APP_ENV:-local}" != "production" || (echo "refusing: APP_ENV=production" && exit 1)
 	cd backend && .venv/bin/alembic downgrade base && .venv/bin/alembic upgrade head
@@ -77,7 +80,10 @@ frontend-typecheck: ## Frontend TypeScript check
 frontend-build: ## Production build
 	cd frontend && npm run build
 
-frontend-check: frontend-lint frontend-typecheck ## Frontend lint + types
+frontend-test: ## Frontend unit tests
+	cd frontend && npm test
+
+frontend-check: frontend-lint frontend-typecheck frontend-test ## Frontend lint + types + unit tests
 
 e2e: ## Playwright end-to-end tests
 	cd frontend && npm run e2e

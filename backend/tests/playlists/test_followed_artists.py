@@ -39,12 +39,15 @@ def test_library_service_get_followed_artist_ids_empty_short_circuits() -> None:
 
 
 @pytest.mark.db
-def test_follow_unfollow_and_list_followed_artists(db_client: tuple[TestClient, Session]) -> None:
-    client, db = db_client
+def test_follow_unfollow_and_list_followed_artists(
+    db_client: TestClient, db_session: Session
+) -> None:
+    client = db_client
+    db = db_session
     u1 = make_user(db, email="artist-follow-1@example.com", role=UserRole.ARTIST)
     u2 = make_user(db, email="artist-follow-2@example.com", role=UserRole.ARTIST)
-    artist_a = make_artist(db, user=u1, stage_name="Follow Artist A")
-    artist_b = make_artist(db, user=u2, stage_name="Follow Artist B")
+    artist_a = make_artist(db, owner=u1, name="Follow Artist A")
+    artist_b = make_artist(db, owner=u2, name="Follow Artist B")
     db.commit()
 
     # Unauthenticated requests return 401.

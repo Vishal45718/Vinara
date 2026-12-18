@@ -8,6 +8,8 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from app.common.pagination import decode_cursor, encode_cursor
+from app.core.errors import NotFoundError
+from app.db.enums import SongStatus
 from app.modules.artists.service import ArtistService
 from app.modules.catalogue.service import CatalogueService
 from app.modules.playlists.library_repository import LibraryRepository
@@ -25,7 +27,9 @@ class LibraryService:
         self._repo = LibraryRepository(db)
 
     def like_song(self, user_id: uuid.UUID, song_id: uuid.UUID) -> None:
-        CatalogueService(self._db).get_active_song_or_raise(song_id)
+        song = CatalogueService(self._db).get_active_song_or_raise(song_id)
+        if song.status is not SongStatus.READY:
+            raise NotFoundError("Song not found.", code="song_not_found")
         self._repo.add_like(user_id, song_id)
         self._db.commit()
 

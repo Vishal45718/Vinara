@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.db.enums import SongStatus, UserRole
 from app.modules.playlists.library_schemas import LikedSongsPage
 from app.modules.playlists.library_service import LibraryService
-from tests.support.factories import make_artist, make_song, make_user
+from tests.support.factories import credit, make_artist, make_song, make_user
 
 
 def _register_and_login(
@@ -39,13 +39,19 @@ def test_library_service_get_liked_song_ids_empty_short_circuits() -> None:
 
 
 @pytest.mark.db
-def test_like_unlike_and_list_liked_songs(db_client: tuple[TestClient, Session]) -> None:
-    client, db = db_client
+def test_like_unlike_and_list_liked_songs(db_client: TestClient, db_session: Session) -> None:
+    client = db_client
+    db = db_session
     artist_user = make_user(db, email="artist-likes@example.com", role=UserRole.ARTIST)
-    artist = make_artist(db, user=artist_user, stage_name="Like Artist")
-    song_a = make_song(db, artist=artist, title="Song A", status=SongStatus.READY)
-    song_b = make_song(db, artist=artist, title="Song B", status=SongStatus.READY)
-    draft_song = make_song(db, artist=artist, title="Draft Song", status=SongStatus.DRAFT)
+    artist = make_artist(db, owner=artist_user, name="Like Artist")
+    song_a = make_song(db, uploader=artist_user, title="Song A", status=SongStatus.READY)
+    song_b = make_song(db, uploader=artist_user, title="Song B", status=SongStatus.READY)
+    draft_song = make_song(
+        db, uploader=artist_user, title="Draft Song", status=SongStatus.UPLOADING
+    )
+    credit(db, song_a, artist)
+    credit(db, song_b, artist)
+    credit(db, draft_song, artist)
     db.commit()
 
     # Unauthenticated requests return 401.

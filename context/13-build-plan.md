@@ -52,7 +52,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T41 | Rate limiting and quotas | 8 | [x] |
 | T42 | Health and readiness hardening | 8 | [x] |
 | T43 | Security review | 8 | [x] |
-| T44 | Integration and end-to-end test suite | 8 | [ ] |
+| T44 | Integration and end-to-end test suite | 8 | [x] |
 | T45 | Performance and load testing | 8 | [ ] |
 | T46 | Deployment documentation | 8 | [ ] |
 
@@ -424,7 +424,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make check`; audit tools output attached to the review doc.
 - **Acceptance:** review document lists findings with status; no high/critical open items without an explicit accepted-risk record.
 
-### T44 — Integration and end-to-end test suite  [ ]
+### T44 — Integration and end-to-end test suite  [x]
 - **Objective:** Full-flow tests in CI-friendly form.
 - **Files:** `backend/tests/integration/*`, `frontend/e2e/*`, CI workflow, `Makefile`.
 - **Depends on:** T37.

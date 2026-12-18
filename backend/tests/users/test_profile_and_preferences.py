@@ -8,7 +8,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from sqlalchemy.orm import Session
 
 from app.modules.streaming.service import preference_quality_cap_kbps
 from app.modules.users.models import User
@@ -67,9 +66,9 @@ def test_streaming_quality_selection_consumes_user_preferences() -> None:
 
 @pytest.mark.db
 def test_get_and_patch_users_me_profile_and_preferences(
-    db_client: tuple[TestClient, Session],
+    db_client: TestClient,
 ) -> None:
-    client, _db = db_client
+    client = db_client
 
     assert client.get("/api/v1/users/me").status_code == 401
     assert client.patch("/api/v1/users/me", json={"display_name": "X"}).status_code == 401
