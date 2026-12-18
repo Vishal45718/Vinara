@@ -27,6 +27,8 @@ class ObjectInfo:
 
 
 class ObjectStorage(Protocol):
+    def check_bucket(self, *, bucket: str) -> None: ...
+
     def presign_upload(
         self, *, bucket: str, key: str, content_type: str, max_size_bytes: int, expires_in: int
     ) -> PresignedUpload: ...

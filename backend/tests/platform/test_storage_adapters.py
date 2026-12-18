@@ -222,6 +222,14 @@ def test_s3_error_mapping_and_head_not_found(tmp_path: Path) -> None:
     info = storage.head(bucket="b", key="k/file.mp3")
     assert info is not None and info.etag == "abc123" and info.size_bytes == 42
 
+    fake.existing_buckets.add("sonara-originals")
+    storage.check_bucket(bucket="sonara-originals")
+    fake.head_bucket_errors["sonara-media"] = EndpointConnectionError(
+        endpoint_url="http://minio:9000"
+    )
+    with pytest.raises(StorageError):
+        storage.check_bucket(bucket="sonara-media")
+
     fake.head_error = _client_error("NoSuchKey", 404)
     assert storage.head(bucket="b", key="k/file.mp3") is None
 

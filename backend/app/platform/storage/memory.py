@@ -39,6 +39,9 @@ class InMemoryObjectStorage:
         self._objects: dict[tuple[str, str], StoredObject] = {}
         self.presigned_uploads: list[PresignedExpectation] = []
 
+    def check_bucket(self, *, bucket: str) -> None:
+        validate_bucket_name(bucket)
+
     def presign_upload(
         self, *, bucket: str, key: str, content_type: str, max_size_bytes: int, expires_in: int
     ) -> PresignedUpload:

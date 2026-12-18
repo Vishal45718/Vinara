@@ -32,11 +32,21 @@ def _build_s3_client(
     access_key_id: str,
     secret_access_key: str,
     force_path_style: bool,
+    timeout_seconds: float | None = None,
 ) -> BaseClient:
     addressing_style = "path" if force_path_style else "virtual"
     config = Config(
         signature_version="s3v4",
         s3={"addressing_style": addressing_style},
+        **(
+            {
+                "connect_timeout": timeout_seconds,
+                "read_timeout": timeout_seconds,
+                "retries": {"max_attempts": 0},
+            }
+            if timeout_seconds is not None
+            else {}
+        ),
     )
     kwargs: dict[str, Any] = {
         "region_name": region,
@@ -122,10 +132,12 @@ class S3ObjectStorage:
         *,
         internal_client: BaseClient,
         presign_client: BaseClient,
+        health_client: BaseClient | None = None,
         region: str = "us-east-1",
     ) -> None:
         self._client = internal_client
         self._presign_client = presign_client
+        self._health_client = health_client or internal_client
         self._region = region
 
     @classmethod
@@ -146,11 +158,27 @@ class S3ObjectStorage:
             secret_access_key=settings.s3_secret_access_key,
             force_path_style=settings.s3_force_path_style,
         )
+        health_client = _build_s3_client(
+            endpoint_url=internal_endpoint,
+            region=settings.s3_region,
+            access_key_id=settings.s3_access_key_id,
+            secret_access_key=settings.s3_secret_access_key,
+            force_path_style=settings.s3_force_path_style,
+            timeout_seconds=settings.healthcheck_timeout_seconds,
+        )
         return cls(
             internal_client=internal_client,
             presign_client=presign_client,
+            health_client=health_client,
             region=settings.s3_region,
         )
+
+    def check_bucket(self, *, bucket: str) -> None:
+        safe_bucket = validate_bucket_name(bucket)
+        try:
+            self._health_client.head_bucket(Bucket=safe_bucket)
+        except (ClientError, BotoCoreError) as exc:
+            raise StorageError("Failed to check object storage bucket availability.") from exc
 
     def ensure_buckets(self, buckets: Sequence[str]) -> None:
         ensure_private_buckets(self._client, buckets, region=self._region)

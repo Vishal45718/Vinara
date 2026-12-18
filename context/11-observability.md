@@ -3,10 +3,10 @@
 ## Principles
 Every request and background job is traceable by an ID; logs are structured; metrics answer "is it healthy and fast?"; errors reach a tracker with context but without secrets.
 
-## Health and readiness (implemented in T01)
+## Health and readiness (T42)
 - `GET /health`: liveness. Returns 200 if the process is running. Never touches dependencies.
-- `GET /ready`: readiness. Checks PostgreSQL (`SELECT 1`) and Redis (`PING`), each with a 2 s timeout. 503 with per-check results when any fails. Object storage and worker queue depth checks are added in T42 through the `READINESS_CHECKS` registry.
-- Docker/Kubernetes: liveness → `/health`, readiness → `/ready`.
+- `GET /ready`: readiness. `READINESS_CHECKS` probes PostgreSQL (`SELECT 1` with connection, pool, and statement timeouts), Redis (`PING` with connect/read timeouts), both private S3 buckets (`HEAD Bucket` via a dedicated short-timeout client), and a Celery worker ping. Each check has a configurable `HEALTHCHECK_TIMEOUT_SECONDS` bound (1–30 seconds, default 2). Any failed or timed-out check gives 503 and a generic `fail`; exception messages and endpoints are not returned or logged. Both endpoints use `Cache-Control: no-store`, remain unauthenticated, and pass through request-ID and metrics middleware.
+- Docker/Kubernetes: liveness → `/health`, readiness → `/ready`; the optional API and worker Compose services also have healthchecks.
 
 ## Logging (T38)
 - Format: `console` locally; **JSON lines** elsewhere (`LOG_FORMAT=json`) to stdout. The platform ships logs; the app does not write files.

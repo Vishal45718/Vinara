@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     streaming_premium_max_quality_kbps: int = Field(default=320, ge=1)
     search_backend: Literal["postgres"] = "postgres"
 
-    healthcheck_timeout_seconds: float = 2.0
+    healthcheck_timeout_seconds: float = Field(default=2.0, ge=1.0, le=30.0)
     metrics_enabled: bool = True
     metrics_bearer_token: str = ""
     metrics_allow_public: bool = False

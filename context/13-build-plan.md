@@ -48,9 +48,9 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T37 | Artist upload dashboard | 7 | [x] |
 | T38 | Structured logging and error handling | 8 | [x] |
 | T39 | Metrics | 8 | [x] |
-| T40 | Error tracking | 8 | [ ] |
-| T41 | Rate limiting and quotas | 8 | [ ] |
-| T42 | Health and readiness hardening | 8 | [ ] |
+| T40 | Error tracking | 8 | [x] |
+| T41 | Rate limiting and quotas | 8 | [x] |
+| T42 | Health and readiness hardening | 8 | [x] |
 | T43 | Security review | 8 | [ ] |
 | T44 | Integration and end-to-end test suite | 8 | [ ] |
 | T45 | Performance and load testing | 8 | [ ] |
@@ -408,7 +408,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** `make backend-check && pytest -m redis`.
 - **Acceptance:** 429 envelope with `Retry-After`; limits independent per user; tests use fakeable clock.
 
-### T42 — Health and readiness hardening  [ ]
+### T42 — Health and readiness hardening  [x]
 - **Objective:** Complete dependency checks.
 - **Files:** `B/api/health.py`, tests, `docs/operations.md`.
 - **Depends on:** T14, T11.

@@ -197,9 +197,8 @@ Non-owners receive 404 for private playlists (including mutation attempts) to av
 202 `{ "accepted": 1, "duplicates": 0 }`. Max 50 events per request. Authenticated. Never blocks playback; clients buffer and retry. Invalid events are rejected per item in `rejected: [{index, reason}]`.
 
 ## Observability (root, unversioned)
-`GET /health` → 200 `{"status":"ok","version":"0.1.0"}` (liveness; no dependency checks).
-`GET /ready` → 200 `{"status":"ok","checks":{"database":"ok","redis":"ok"}}` or 503 `{"status":"degraded","checks":{…:"fail"}}`. Object storage is added in T42.
+`GET /health` → 200 `{"status":"ok","version":"0.1.0"}` (liveness; no dependency checks). `GET /ready` probes PostgreSQL, Redis, both configured object-storage buckets, and a responding Celery worker; it returns 200 `{"status":"ok","checks":{"database":"ok","redis":"ok","storage":"ok","worker":"ok"}}` only when every probe succeeds, otherwise 503 `{"status":"degraded","checks":{…:"fail"}}`. Each probe is bounded by `HEALTHCHECK_TIMEOUT_SECONDS` (1–30 seconds, default 2). Responses are `Cache-Control: no-store`; check values reveal no internal error detail. Both routes are unauthenticated and retain normal `X-Request-ID` behavior.
 `GET /metrics` → Prometheus text format (T39), not publicly exposed in production.
 
 ## Status
-Only `/health` and `/ready` are implemented (T01). All other endpoints are specified here and implemented by the tasks in `13-build-plan.md`.
+`/health`, `/ready`, and `/metrics` are implemented operational endpoints. Business endpoints are implemented by the tasks in `13-build-plan.md`.
