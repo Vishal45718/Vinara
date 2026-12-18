@@ -54,7 +54,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 | T43 | Security review | 8 | [x] |
 | T44 | Integration and end-to-end test suite | 8 | [x] |
 | T45 | Performance and load testing | 8 | [x] |
-| T46 | Deployment documentation | 8 | [ ] |
+| T46 | Deployment documentation | 8 | [x] |
 
 ---
 # Phase 1 — Project foundation
@@ -440,7 +440,7 @@ Standard verification shorthand: **BE** = `make backend-check` (ruff, mypy, pyte
 - **Verify:** run scripts; attach results.
 - **Acceptance:** results recorded with environment description; targets in `02` met or bottlenecks documented with proposed fixes; `03` updated with measured numbers.
 
-### T46 — Deployment documentation  [ ]
+### T46 — Deployment documentation  [x]
 - **Objective:** Production deployment guide.
 - **Files:** `docs/deployment.md`, `docs/runbook.md`, `docs/backup-and-restore.md`.
 - **Depends on:** T45.
